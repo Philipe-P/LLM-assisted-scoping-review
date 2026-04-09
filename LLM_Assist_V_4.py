@@ -1,208 +1,224 @@
 """
 ================================================================================
-SCREENING TOOL — TRIAGEM ITERATIVA ASSISTIDA POR IA PARA SCOPING REVIEWS
+SCREENING TOOL — AI-ASSISTED ITERATIVE SCREENING FOR SCOPING REVIEWS — VERSION 4 — 06/04/2026
 ================================================================================
 
-Autor: Philipe Paschoal Luz Pereira | FMVZ-USP
-Manuscrito: "Therapeutic immunobiologicals in veterinary medicine: a scoping
-             review. Part I - Antibodies."
+Author: Philipe P L Pereira
+    Institution: Department of Veterinary Pathology, College of Veterinary Medicine
+                 and Animal Science, University of São Paulo, São Paulo, Brazil.
+    Manuscript: "Therapeutic immunobiologicals in veterinary medicine: a scoping
+                 review. Part I - Antibodies."
+
+Disclaimer: I, Philipe, am not a programmer nor do I have formal education in
+the subject. What is seen here is only the work of a curious person who
+extensively used artificial intelligence tools to solve a problem while writing
+an article. With that, I declare that a large part of this program was written
+by AI. There may be errors that I am unable to detect or understand.
+Apparently this latest version works as proposed.
+
 
 ================================================================================
-HISTÓRICO DE VERSÕES
+VERSION HISTORY
 ================================================================================
 
   V1 (base):
-    - Triagem por título com LLM (Claude)
-    - N rodadas independentes + kappa inter-rodadas
-    - Revisão manual de 10% da amostra
-    - Calibração automática do prompt se kappa < 0.80
-    - Gravação de resultado em coluna Excel
+    - Title screening with LLM (Claude)
+    - N independent rounds + inter-round kappa
+    - Manual review of 10% sample
+    - Automatic prompt calibration if kappa < 0.80
+    - Result saved to Excel column
 
   V2:
-    - Modos de triagem: título, abstract (coluna Excel), PDF completo
-    - Múltiplas rodadas configuráveis por modo
-    - Prompt versionado com hash SHA-256
-    - Log com timestamp em arquivo .txt
+    - Screening modes: title, abstract (Excel column), full PDF
+    - Multiple configurable rounds per mode
+    - Versioned prompt with SHA-256 hash
+    - Log with timestamp in .txt file
 
   V3:
-    - Modo de triagem selecionado PRIMEIRO (antes de carregar dados)
-    - Abstract aceita pasta de PDFs além de coluna da planilha
-    - Navegação com opção de voltar em todas as etapas de configuração
-    - Tela de confirmação antes de iniciar a triagem
-    - Barra de progresso ASCII visual durante rodadas LLM
-    - Revisão manual com múltiplos revisores independentes (configurável)
-    - Kappa inter-observadores + kappa de consenso entre revisores
-    - Usuário decide se aceita kappa (sem gate automático)
-    - Log iniciado desde o primeiro segundo da sessão
-    - Log registra todas as interações do usuário
-    - Log contém kappas detalhados, matrizes de confusão e CSV bruto
+    - Screening mode selected FIRST (before loading data)
+    - Abstract accepts PDF folder in addition to spreadsheet column
+    - Navigation with back option at all configuration steps
+    - Confirmation screen before starting screening
+    - Visual ASCII progress bar during LLM rounds
+    - Manual review with multiple independent reviewers (configurable)
+    - Inter-observer kappa + consensus kappa among reviewers
+    - User decides whether to accept kappa (no automatic gate)
+    - Log started from the first second of the session
+    - Log records all user interactions
+    - Log contains detailed kappas, confusion matrices and raw CSV
 
-  V4 (atual):
-    - Threshold de maioria configurável pelo usuário (padrão 50%, aceita 60/70/80%)
-    - Coluna de frequência de inclusão (_freq) gerada para CADA versão do prompt
-      (ex: LLM_titulo_v1.0, LLM_titulo_v1.0_freq, LLM_titulo_v1.1, LLM_titulo_v1.1_freq)
-    - DataFrame de resultado construído progressivamente; gravado uma única vez no final
-    - Geração automática de PPT com fluxograma editável do protocolo executado
-      (salvo na mesma pasta da planilha/programa)
-    - Revisores explicitamente numerados (Revisor 1, 2, ...) em todas as saídas
+  V4 (current):
+    - Configurable majority threshold by user (default 50%, accepts 60/70/80%)
+    - Inclusion frequency column (_freq) generated for EACH prompt version
+      (e.g.: LLM_title_v1.0, LLM_title_v1.0_freq, LLM_title_v1.1, LLM_title_v1.1_freq)
+    - Result DataFrame built progressively; saved once at the end
+    - Automatic PPT generation with editable process flowchart
+      (saved in the same folder as the spreadsheet/program)
+    - Reviewers explicitly numbered (Reviewer 1, 2, ...) in all outputs
+    - Full English translation of all code, variables, comments, and strings
+    - Screening modes renamed: [t] Title, [a] Abstract, [f] Full Article
+    - Abstract and Full Article modes no longer re-evaluate the title
+      (the title is assumed to have been screened in a prior run)
 
 ================================================================================
-COMO FUNCIONA — EXPLICAÇÃO COMPLETA
+HOW IT WORKS — FULL EXPLANATION
 ================================================================================
 
-  O QUE É ESTE PROGRAMA
+  WHAT THIS PROGRAM DOES
   ─────────────────────
-  Este programa implementa um protocolo semi-automatizado de triagem de
-  literatura científica para revisões de escopo (scoping reviews) ou revisões
-  sistemáticas. Ele usa um modelo de linguagem grande (LLM — Claude, da
-  Anthropic) para fazer a triagem dos artigos de acordo com critérios de
-  elegibilidade definidos pelo pesquisador, e valida os resultados por meio de
-  revisão humana com cálculo de concordância estatística (kappa de Cohen).
+  This program implements a cooperative human-AI semi-automated protocol for
+  screening scientific literature for scoping reviews or systematic reviews.
+  It uses a large language model (LLM — Claude, from Anthropic) to screen
+  articles according to eligibility criteria defined by the researcher, and
+  validates results through human review with statistical agreement calculation
+  (Cohen's kappa).
 
-  O programa resolve o principal gargalo das revisões: a triagem de centenas ou
-  milhares de artigos é monótona, demorada e sujeita a erros quando feita
-  manualmente. Com este programa, o LLM faz o trabalho pesado e o pesquisador
-  foca na validação e calibração da triagem.
+  The program solves the main bottleneck of reviews: screening hundreds or
+  thousands of articles is monotonous, time-consuming and error-prone when done
+  manually. With this program, the LLM does the heavy lifting and the researcher
+  focuses on validating and calibrating the screening.
 
-  PRÉ-REQUISITOS
-  ──────────────
-  Python 3.9+, bibliotecas:
+  The idea was also to create a workflow here inside the program to prevent the
+  researcher from having to use multiple spreadsheets and documents for filters.
+
+
+  PREREQUISITES
+  ─────────────
+  Python 3.9+, libraries:
       pip install anthropic pandas openpyxl pypdf python-pptx
 
-  Chave de API da Anthropic configurada como variável de ambiente:
-      export ANTHROPIC_API_KEY="sua-chave-aqui"   (Linux/Mac)
-      set ANTHROPIC_API_KEY=sua-chave-aqui         (Windows CMD)
+  Anthropic API key configured as environment variable:
+      export ANTHROPIC_API_KEY="your-key-here"   (Linux/Mac)
+      set ANTHROPIC_API_KEY=your-key-here         (Windows CMD)
 
-  MODOS DE TRIAGEM
-  ────────────────
-  [t] TÍTULO: O LLM avalia apenas o título de cada artigo. Rápido, mas menor
-      precisão. Indicado para triagem inicial de bases grandes.
-      Fonte de dados: coluna de título em planilha Excel.
+  SCREENING MODES
+  ───────────────
+  [t] TITLE: The LLM evaluates only the title of each article. Fast, but lower
+      accuracy. Suitable for initial screening of large databases.
+      Data source: title column in Excel spreadsheet.
 
-  [a] ABSTRACT: O LLM avalia título + abstract. Muito mais preciso que só título.
-      Fonte de dados: coluna de abstract em planilha Excel, OU pasta de PDFs
-      (o programa extrai os primeiros 3000 caracteres de cada PDF).
+  [a] ABSTRACT: The LLM evaluates only the abstract. Much more accurate than
+      title alone. The title is assumed to have been screened in a prior step.
+      Data source: abstract column in Excel spreadsheet, OR PDF folder
+      (the program extracts the first 3000 characters of each PDF).
 
-  [p] PDF COMPLETO: O LLM avalia título + texto completo. Mais preciso ainda,
-      mas mais lento e caro em tokens de API.
-      Fonte de dados: pasta de PDFs (o programa extrai até 8000 caracteres).
+  [f] FULL ARTICLE: The LLM evaluates only the full article text. Most accurate,
+      but slower and more expensive in API tokens. The title is assumed to have
+      been screened in a prior step.
+      Data source: PDF folder (the program extracts up to 8000 characters).
 
-  O PROTOCOLO PASSO A PASSO
-  ─────────────────────────
-  1. CONFIGURAÇÃO
-     O usuário escolhe o modo de triagem, carrega os dados (planilha e/ou
-     pasta de PDFs), seleciona as colunas relevantes e digita os critérios
-     de elegibilidade (inclusão e exclusão). Também escolhe o threshold de
-     maioria (padrão: 50%, mas pode ser 60%, 70% ou 80% das rodadas).
-     Ao final, uma tela de confirmação exibe um resumo de tudo antes de
-     iniciar para permitir correções.
+  STEP-BY-STEP PROTOCOL
+  ─────────────────────
+  1. CONFIGURATION
+     The user chooses the screening mode, loads the data (spreadsheet and/or
+     PDF folder), selects the relevant columns and enters the eligibility
+     criteria (inclusion and exclusion). Also chooses the majority threshold
+     (default: 50%, but can be 60%, 70% or 80% of rounds).
+     At the end, a confirmation screen shows a summary of everything before
+     starting to allow corrections.
 
-  2. TRIAGEM LLM — N RODADAS INDEPENDENTES
-     O LLM analisa cada artigo N vezes independentemente (sem memória entre
-     chamadas). Para modo título: 2 rodadas por padrão. Para abstract/PDF: 5.
-     Cada rodada produz uma decisão ("incluir" ou "excluir"), um nível de
-     confiança ("alta", "media", "baixa") e uma justificativa curta.
-     A temperatura do modelo é 0 (máxima reprodutibilidade), mas variações
-     ainda ocorrem naturalmente — é justamente isso que as múltiplas rodadas
-     medem.
+  2. LLM SCREENING — N INDEPENDENT ROUNDS
+     The LLM analyzes each article N times independently (without memory between
+     calls). For title mode: 2 rounds by default. For abstract/full article: 5.
+     Each round produces a decision ("include" or "exclude"), a confidence level
+     ("high", "medium", "low") and a short justification.
+     Model temperature is 0 (maximum reproducibility), but variations still
+     occur naturally — that is exactly what multiple rounds measure.
 
-  3. CONSENSO ENTRE RODADAS
-     Após as N rodadas, o programa calcula:
-     a) KAPPA INTER-RODADAS: kappa de Cohen entre cada par de rodadas
-        (R1xR2, R1xR3, R2xR3, etc.). Kappa alto (>0.80) indica que o modelo
-        está sendo consistente — suas decisões não dependem de variações
-        aleatórias no texto gerado.
-     b) DISTRIBUIÇÃO DE FREQUÊNCIA: para cada artigo, calcula a proporção de
-        rodadas que disseram "incluir" (ex: 0.6 = 60% das rodadas incluíram).
-        Artigos com frequência entre 30–70% são "borderline" — o modelo
-        oscilou neles.
-     c) DECISÃO FINAL POR MAIORIA: cada artigo recebe a decisão final com
-        base no threshold configurado:
-        - threshold=50%: se >50% das rodadas dizem "incluir" → INCLUIR
-        - threshold=70%: se ≥70% das rodadas dizem "incluir" → INCLUIR
-        - Em caso de empate ou zona cinza: REVISAR (vai para revisão humana)
-        Artigos marcados como REVISAR são obrigatoriamente revisados no
-        próximo passo.
-     d) COLUNAS NA PLANILHA: para cada versão do prompt (v1.0, v1.1...),
-        são geradas duas colunas:
-        - LLM_{modo}_v1.0: a decisão final (incluir/excluir/revisar)
-        - LLM_{modo}_v1.0_freq: a frequência de inclusão (0.0 a 1.0)
-        A coluna _freq permite ao pesquisador filtrar artigos com alta
-        certeza (freq=1.0) vs. artigos borderline (freq≈0.5).
+  3. CONSENSUS BETWEEN ROUNDS
+     After N rounds, the program calculates:
+     a) INTER-ROUND KAPPA: Cohen's kappa between each pair of rounds
+        (R1xR2, R1xR3, R2xR3, etc.). High kappa (>0.80) indicates the model
+        is being consistent — its decisions do not depend on random variations
+        in the generated text.
+     b) FREQUENCY DISTRIBUTION: for each article, calculates the proportion of
+        rounds that said "include" (e.g.: 0.6 = 60% of rounds included).
+        Articles with frequency between 30–70% are "borderline" — the model
+        oscillated on them.
+     c) FINAL DECISION BY MAJORITY: each article receives the final decision
+        based on the configured threshold:
+        - threshold=50%: if >50% of rounds say "include" → INCLUDE
+        - threshold=70%: if ≥70% of rounds say "include" → INCLUDE
+        - In case of tie or gray zone: REVIEW (goes to human review)
+        Articles marked as REVIEW are mandatorily reviewed in the next step.
+     d) SPREADSHEET COLUMNS: for each prompt version (v1.0, v1.1...),
+        two columns are generated:
+        - LLM_{mode}_v1.0: the final decision (include/exclude/review)
+        - LLM_{mode}_v1.0_freq: the inclusion frequency (0.0 to 1.0)
+        The _freq column allows the researcher to filter articles with high
+        certainty (freq=1.0) vs. borderline articles (freq≈0.5).
 
-  4. REVISÃO MANUAL INTERATIVA (10% ESTRATIFICADA)
-     Uma amostra estratificada de 10% dos artigos é selecionada para revisão
-     humana. "Estratificada" significa que a amostra inclui artigos de AMBAS
-     as decisões (incluídos E excluídos pelo LLM), em proporção ao total de
-     cada grupo. Isso é importante para detectar falsos negativos (artigos
-     relevantes que o LLM excluiu incorretamente).
-     Se N_REVISORES > 1, cada revisor avalia a mesma amostra de forma
-     independente, sem consultar os outros. Cada revisor é identificado por
-     número (Revisor 1, Revisor 2, etc.).
-     Para cada artigo apresentado, o revisor digita:
-       y = incluir  |  n = excluir  |  s = pular (sem decisão)
+  4. INTERACTIVE MANUAL REVIEW (10% STRATIFIED SAMPLE)
+     A stratified 10% sample of articles is selected for human review.
+     "Stratified" means the sample includes articles from BOTH decisions
+     (included AND excluded by the LLM), in proportion to the total of each
+     group. This is important to detect false negatives (relevant articles that
+     the LLM incorrectly excluded).
+     If N_REVIEWERS > 1, each reviewer evaluates the same sample independently,
+     without consulting the others. Each reviewer is identified by number
+     (Reviewer 1, Reviewer 2, etc.).
+     For each article presented, the reviewer types:
+       y = include  |  n = exclude  |  s = skip (no decision for this article)
 
-  5. CÁLCULO DE CONCORDÂNCIA (KAPPA HUMANO-LLM)
-     Após a revisão manual, o programa calcula:
-     - Kappa de cada Revisor_i vs. LLM
-     - Kappa entre cada par de revisores (inter-observadores)
-     - Kappa de consenso (maioria dos revisores) vs. LLM
-     O kappa de Cohen mede concordância além do acaso. Escala (Landis & Koch):
-       < 0.20 → leve | 0.21-0.40 → razoável | 0.41-0.60 → moderada
-       0.61-0.80 → substancial | 0.81-1.00 → quase perfeita
-     Um kappa ≥ 0.80 é considerado o mínimo para validação de triagem
-     assistida por IA na literatura de metodologia de revisões.
+  5. AGREEMENT CALCULATION (HUMAN-LLM KAPPA)
+     After manual review, the program calculates:
+     - Kappa of each Reviewer_i vs. LLM
+     - Kappa between each pair of reviewers (inter-observer)
+     - Consensus kappa (majority of reviewers) vs. LLM
+     Cohen's kappa measures agreement beyond chance. Scale (Landis & Koch):
+       < 0.20 → slight | 0.21-0.40 → fair | 0.41-0.60 → moderate
+       0.61-0.80 → substantial | 0.81-1.00 → almost perfect
+     A kappa ≥ 0.80 is considered the minimum for validation of AI-assisted
+     screening in the review methodology literature.
 
-  6. DECISÃO SOBRE CALIBRAÇÃO (USUÁRIO)
-     O programa exibe o kappa obtido e o threshold de referência (0.80).
-     O USUÁRIO decide se aceita o resultado ou prefere calibrar o prompt.
-     Não há gate automático — é uma decisão metodológica do pesquisador.
-     Se kappa estiver acima de 0.80: aceitar é a escolha natural.
-     Se kappa estiver abaixo de 0.80: calibrar o prompt pode melhorar.
-     Se o contexto da revisão permitir kappa menor: aceitar é válido desde
-     que justificado na seção Methods.
+  6. CALIBRATION DECISION (USER)
+     The program displays the obtained kappa and the reference threshold (0.80).
+     The USER decides whether to accept the result or calibrate the prompt.
+     There is no automatic gate — it is a methodological decision by the researcher.
+     If kappa is above 0.80: accepting is the natural choice.
+     If kappa is below 0.80: calibrating the prompt may improve it.
+     If the review context allows a lower kappa: accepting is valid as long as
+     justified in the Methods section.
 
-  7. CALIBRAÇÃO DO PROMPT (SE SOLICITADA)
-     O programa mostra os casos de discordância (artigos em que humano e
-     LLM divergiram) e permite ao usuário editar os critérios de inclusão
-     e/ou exclusão. Em seguida, roda N_RODADAS_CALIBRACAO novas rodadas com
-     o prompt atualizado (versão v1.1). As novas rodadas são COMBINADAS com
-     as anteriores para a decisão final consolidada. Uma segunda amostra de
-     10% (diferente da primeira) é revisada manualmente para validar se o
-     kappa melhorou.
+  7. PROMPT CALIBRATION (IF REQUESTED)
+     The program shows the discordance cases (articles where human and LLM
+     disagreed) and allows the user to edit the inclusion and/or exclusion
+     criteria. It then runs N_ROUNDS_CALIBRATION new rounds with the updated
+     prompt (version v1.1). The new rounds are COMBINED with the previous ones
+     for the consolidated final decision. A second 10% sample (different from
+     the first) is manually reviewed to validate whether kappa improved.
 
-  8. GRAVAÇÃO DOS RESULTADOS
-     - Planilha Excel: colunas de decisão + frequência para cada versão
-     - CSV (se sem planilha): arquivo com pmid, título e decisões
-     - Log completo: todas as configurações, kappas, matrizes de confusão e
-       tabela CSV bruta com cada decisão individual
-     - PPT com fluxograma: diagrama de processo editável para publicação
+  8. SAVING RESULTS
+     - Excel spreadsheet: decision + frequency columns for each version
+     - CSV (if no spreadsheet): file with pmid, title and decisions
+     - Full log: all configurations, kappas, confusion matrices and raw CSV
+       table with each individual decision
+     - PPT with flowchart: editable process diagram for publication (beta)
 
-  COMO CITAR NA SEÇÃO METHODS (template)
-  ───────────────────────────────────────
-  "A triagem foi realizada com auxílio do modelo de linguagem grande Claude
-  [versão] (Anthropic), operado via Screening Tool v4 (Luz Pereira, 2025).
-  O modelo analisou cada registro em [N] rodadas independentes no modo
-  [título/abstract/texto completo], com temperatura 0, e a decisão final foi
-  determinada por [threshold]% de concordância entre rodadas (κ inter-rodadas
-  = [valor]). Uma amostra estratificada de 10% dos registros foi revisada
-  manualmente por [N] revisor(es) para validação da concordância humano-IA
-  (κ = [valor]). [Se calibrado:] O prompt foi calibrado após detecção de
-  discordâncias significativas, e uma segunda amostra de validação confirmou
-  melhora na concordância (κ pós-calibração = [valor]). Todos os parâmetros
-  metodológicos, incluindo o hash SHA-256 do prompt, estão registrados no
-  arquivo de log gerado pelo programa."
+  HOW TO CITE IN THE METHODS SECTION (template)
+  ──────────────────────────────────────────────
+  "Screening was performed with the aid of the large language model Claude
+  [version] (Anthropic), operated via Screening Tool v4 (Luz Pereira, 2025).
+  The model analyzed each record in [N] independent rounds in [title/abstract/
+  full text] mode, at temperature 0, and the final decision was determined by
+  [threshold]% agreement between rounds (κ inter-rounds = [value]). A stratified
+  sample of 10% of the records was manually reviewed by [N] reviewer(s) for
+  validation of human-AI agreement (κ = [value]). [If calibrated:] The prompt
+  was calibrated after detection of significant discordances, and a second
+  validation sample confirmed improvement in agreement (κ post-calibration =
+  [value]). All methodological parameters, including the SHA-256 hash of the
+  prompt, are recorded in the log file generated by the program."
 
 ================================================================================
-DEPENDÊNCIAS
+DEPENDENCIES
 ================================================================================
     pip install anthropic pandas openpyxl pypdf python-pptx
 
-USO:
+USAGE:
     python LLM_Assist_V_4.py
 
-VARIÁVEL DE AMBIENTE:
-    ANTHROPIC_API_KEY — chave de API da Anthropic (obrigatória)
+ENVIRONMENT VARIABLE:
+    ANTHROPIC_API_KEY — Anthropic API key (required)
 ================================================================================
 """
 
@@ -221,265 +237,265 @@ from itertools import combinations
 
 import pandas as pd
 
-# pypdf — necessário para modos que usam PDF
+# pypdf — required for modes that use PDF
 try:
     from pypdf import PdfReader
-    PDF_DISPONIVEL = True
+    PDF_AVAILABLE = True
 except ImportError:
-    PDF_DISPONIVEL = False
+    PDF_AVAILABLE = False
 
-# python-pptx — necessário para geração do fluxograma PPT
+# python-pptx — required for PPT flowchart generation
 try:
     from pptx import Presentation
     from pptx.util import Inches, Pt
     from pptx.dml.color import RGBColor
     from pptx.enum.text import PP_ALIGN
     from pptx.enum.shapes import MSO_CONNECTOR_TYPE
-    PPT_DISPONIVEL = True
+    PPT_AVAILABLE = True
 except ImportError:
-    PPT_DISPONIVEL = False
+    PPT_AVAILABLE = False
 
 from anthropic import Anthropic
 
 
 # ============================================================
-# CONSTANTES GLOBAIS
+# GLOBAL CONSTANTS
 # ============================================================
 
-MODELO_LLM              = "claude-sonnet-4-6"
-TEMPERATURA             = 0           # Máxima reprodutibilidade
+LLM_MODEL               = "claude-sonnet-4-6"
+TEMPERATURE             = 0           # Maximum reproducibility
 MAX_TOKENS              = 400
-PAUSA_ENTRE_CHAMADAS    = 0.8         # Segundos entre chamadas à API
-THRESHOLD_KAPPA         = 0.80        # Referência de kappa aceitável (substancial)
-PROPORCAO_VALIDACAO     = 0.10        # Proporção para validação humana
-SEMENTE_ALEATORIA       = 42
+PAUSE_BETWEEN_CALLS     = 0.8         # Seconds between API calls
+THRESHOLD_KAPPA         = 0.80        # Acceptable kappa reference (substantial)
+VALIDATION_PROPORTION   = 0.10        # Proportion for human validation
+RANDOM_SEED             = 42
 
-N_RODADAS_TITULO        = 2           # Rodadas para triagem de títulos
-N_RODADAS_ABSTRACT      = 5           # Rodadas para triagem de abstracts/PDFs
-N_RODADAS_CALIBRACAO    = 5           # Rodadas extras após calibração
+N_ROUNDS_TITLE          = 2           # Rounds for title screening
+N_ROUNDS_ABSTRACT       = 5           # Rounds for abstract/full article screening
+N_ROUNDS_CALIBRATION    = 5           # Extra rounds after calibration
 
-N_REVISORES             = 1           # Revisores humanos (configurável)
-ABSTRACT_PDF_MAX_CHARS  = 3000        # Chars extraídos para modo abstract-PDF
-THRESHOLD_MAIORIA       = 0.5         # Padrão — sobrescrito durante setup
+N_REVIEWERS             = 1           # Human reviewers (configurable)
+ABSTRACT_PDF_MAX_CHARS  = 3000        # Chars extracted for abstract-PDF mode
+MAJORITY_THRESHOLD      = 0.5         # Default — overwritten during setup
 
-VERSAO_PROMPT           = "1.0"
-LOG_ARQUIVO             = "screening_log.txt"
-LARGURA_TERMINAL        = 72
+PROMPT_VERSION          = "4.0"
+LOG_FILE                = "screening_log.txt"
+TERMINAL_WIDTH          = 72
 
 
 # ============================================================
-# UTILITÁRIOS DE INTERFACE (terminal)
+# INTERFACE UTILITIES (terminal)
 # ============================================================
 
-def linha(char="─", n=LARGURA_TERMINAL):
+def line(char="─", n=TERMINAL_WIDTH):
     print(char * n)
 
-def titulo_secao(texto):
+def section_title(text):
     print()
-    linha("═")
-    print(f"  {texto}")
-    linha("═")
+    line("═")
+    print(f"  {text}")
+    line("═")
 
-def subsecao(texto):
+def subsection(text):
     print()
-    linha("─")
-    print(f"  {texto}")
-    linha("─")
+    line("─")
+    print(f"  {text}")
+    line("─")
 
-def wrap(texto, indent=2):
-    prefixo = " " * indent
-    return textwrap.fill(str(texto), width=LARGURA_TERMINAL,
-                         initial_indent=prefixo, subsequent_indent=prefixo)
+def wrap(text, indent=2):
+    prefix = " " * indent
+    return textwrap.fill(str(text), width=TERMINAL_WIDTH,
+                         initial_indent=prefix, subsequent_indent=prefix)
 
-def log(mensagem, arquivo=LOG_ARQUIVO):
+def log(message, file=LOG_FILE):
     ts = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    linha_log = f"[{ts}] {mensagem}"
-    print(linha_log)
-    with open(arquivo, "a", encoding="utf-8") as f:
-        f.write(linha_log + "\n")
+    log_line = f"[{ts}] {message}"
+    print(log_line)
+    with open(file, "a", encoding="utf-8") as f:
+        f.write(log_line + "\n")
 
-def log_interacao(pergunta, resposta, arquivo=LOG_ARQUIVO):
-    """Registra interação usuário→programa no arquivo (não no terminal)."""
+def log_interaction(question, answer, file=LOG_FILE):
+    """Records user→program interaction in the log file (not in terminal)."""
     ts = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    with open(arquivo, "a", encoding="utf-8") as f:
-        f.write(f"[{ts}] [INTERAÇÃO] Pergunta: {pergunta}\n")
-        f.write(f"[{ts}] [INTERAÇÃO] Resposta: {resposta}\n")
+    with open(file, "a", encoding="utf-8") as f:
+        f.write(f"[{ts}] [INTERACTION] Question: {question}\n")
+        f.write(f"[{ts}] [INTERACTION] Answer: {answer}\n")
 
-def perguntar(prompt, opcoes=None, registrar=True):
+def ask(prompt, options=None, record=True):
     while True:
-        if opcoes:
-            resp = input(f"\n  {prompt} [{'/'.join(opcoes)}]: ").strip().lower()
-            if resp in opcoes:
-                if registrar:
-                    log_interacao(prompt, resp)
+        if options:
+            resp = input(f"\n  {prompt} [{'/'.join(options)}]: ").strip().lower()
+            if resp in options:
+                if record:
+                    log_interaction(prompt, resp)
                 return resp
-            print(f"  → Por favor, responda com: {', '.join(opcoes)}")
+            print(f"  → Please respond with: {', '.join(options)}")
         else:
             resp = input(f"\n  {prompt}: ").strip()
             if resp:
-                if registrar:
-                    log_interacao(prompt, resp)
+                if record:
+                    log_interaction(prompt, resp)
                 return resp
-            print("  → Resposta não pode ser vazia.")
+            print("  → Response cannot be empty.")
 
-def perguntar_opcional(prompt, registrar=True):
+def ask_optional(prompt, record=True):
     resp = input(f"\n  {prompt}: ").strip()
-    if registrar:
-        log_interacao(prompt, resp if resp else "(vazio)")
+    if record:
+        log_interaction(prompt, resp if resp else "(empty)")
     return resp
 
-def perguntar_com_voltar(prompt, opcoes=None):
-    opcoes_com_voltar = list(opcoes) + ["v"] if opcoes else None
-    sufixo_voltar = " | v=voltar"
+def ask_with_back(prompt, options=None):
+    options_with_back = list(options) + ["v"] if options else None
+    back_suffix = " | v=back"
     while True:
-        if opcoes_com_voltar:
-            exibir = opcoes_com_voltar[:-1]
+        if options_with_back:
+            display = options_with_back[:-1]
             resp = input(
-                f"\n  {prompt} [{'/'.join(exibir)}{sufixo_voltar}]: "
+                f"\n  {prompt} [{'/'.join(display)}{back_suffix}]: "
             ).strip().lower()
-            if resp in opcoes_com_voltar:
+            if resp in options_with_back:
                 if resp != "v":
-                    log_interacao(prompt, resp)
+                    log_interaction(prompt, resp)
                 return resp
-            print(f"  → Responda com: {', '.join(exibir)} ou 'v' para voltar")
+            print(f"  → Respond with: {', '.join(display)} or 'v' to go back")
         else:
-            resp = input(f"\n  {prompt} (ou 'v' para voltar): ").strip()
+            resp = input(f"\n  {prompt} (or 'v' to go back): ").strip()
             if resp.lower() == "v":
                 return "v"
             if resp:
-                log_interacao(prompt, resp)
+                log_interaction(prompt, resp)
                 return resp
-            print("  → Não pode ser vazio (ou 'v' para voltar).")
+            print("  → Cannot be empty (or 'v' to go back).")
 
-def perguntar_multilinhas(prompt, registrar=True):
+def ask_multiline(prompt, record=True):
     print(f"\n  {prompt}")
-    print("  (Digite o texto. Pressione ENTER duas vezes para finalizar)\n")
-    linhas = []
+    print("  (Type the text. Press ENTER twice to finish)\n")
+    lines = []
     while True:
-        linha_input = input("  > ")
-        if linha_input == "" and linhas:
+        input_line = input("  > ")
+        if input_line == "" and lines:
             break
-        linhas.append(linha_input)
-    texto = "\n".join(linhas)
-    if registrar:
+        lines.append(input_line)
+    text = "\n".join(lines)
+    if record:
         ts = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-        with open(LOG_ARQUIVO, "a", encoding="utf-8") as f:
-            f.write(f"[{ts}] [INTERAÇÃO] {prompt}\n")
-            f.write(f"[{ts}] [CRITÉRIO] {texto}\n")
-    return texto
+        with open(LOG_FILE, "a", encoding="utf-8") as f:
+            f.write(f"[{ts}] [INTERACTION] {prompt}\n")
+            f.write(f"[{ts}] [CRITERION] {text}\n")
+    return text
 
-def pedir_threshold():
+def get_threshold():
     """
-    Pergunta ao usuário o threshold de maioria para decisão final.
-    Retorna float entre 0.5 e 1.0.
+    Asks the user for the majority threshold for final decision.
+    Returns float between 0.5 and 1.0.
     """
     print()
-    print("  Threshold de maioria para decisão final:")
-    print("    [1] 50% — maioria simples (padrão; mais sensível)")
-    print("    [2] 60% — 60% das rodadas devem dizer 'incluir'")
-    print("    [3] 70% — 70% das rodadas devem dizer 'incluir'")
-    print("    [4] 80% — 80% das rodadas devem dizer 'incluir'")
-    print("    [5] Valor personalizado (entre 0.50 e 1.00)")
-    opcao = perguntar("Threshold", opcoes=["1", "2", "3", "4", "5"])
-    mapa  = {"1": 0.5, "2": 0.6, "3": 0.7, "4": 0.8}
-    if opcao in mapa:
-        return mapa[opcao]
-    # Opção 5 — valor personalizado
+    print("  Majority threshold for final decision:")
+    print("    [1] 50% — simple majority (default; most sensitive)")
+    print("    [2] 60% — 60% of rounds must say 'include'")
+    print("    [3] 70% — 70% of rounds must say 'include'")
+    print("    [4] 80% — 80% of rounds must say 'include'")
+    print("    [5] Custom value (between 0.50 and 1.00)")
+    option = ask("Threshold", options=["1", "2", "3", "4", "5"])
+    option_map = {"1": 0.5, "2": 0.6, "3": 0.7, "4": 0.8}
+    if option in option_map:
+        return option_map[option]
+    # Option 5 — custom value
     while True:
         try:
-            val = float(input("\n  Digite o valor (ex: 0.65): ").strip())
+            val = float(input("\n  Enter value (e.g. 0.65): ").strip())
             if 0.5 <= val <= 1.0:
-                log_interacao("Threshold personalizado", str(val))
+                log_interaction("Custom threshold", str(val))
                 return round(val, 2)
-            print("  → Valor deve estar entre 0.50 e 1.00.")
+            print("  → Value must be between 0.50 and 1.00.")
         except ValueError:
-            print("  → Digite um número (ex: 0.65).")
+            print("  → Enter a number (e.g. 0.65).")
 
 
 # ============================================================
-# CÁLCULO ESTATÍSTICO
+# STATISTICAL CALCULATIONS
 # ============================================================
 
-def calcular_kappa(lista_a, lista_b):
+def calculate_kappa(list_a, list_b):
     """
-    Calcula Cohen's kappa entre duas listas de decisões binárias.
-    Interpretação (Landis & Koch, 1977):
-      <0.20 leve | 0.21-0.40 razoável | 0.41-0.60 moderada
-      0.61-0.80 substancial | 0.81-1.00 quase perfeita
+    Calculates Cohen's kappa between two lists of binary decisions.
+    Interpretation (Landis & Koch, 1977):
+      <0.20 slight | 0.21-0.40 fair | 0.41-0.60 moderate
+      0.61-0.80 substantial | 0.81-1.00 almost perfect
     """
-    pares = [(a, b) for a, b in zip(lista_a, lista_b)
-             if a in ("incluir", "excluir") and b in ("incluir", "excluir")]
-    if len(pares) < 2:
+    pairs = [(a, b) for a, b in zip(list_a, list_b)
+             if a in ("include", "exclude") and b in ("include", "exclude")]
+    if len(pairs) < 2:
         return float("nan")
-    n = len(pares)
-    po = sum(1 for a, b in pares if a == b) / n
-    p_inc_a = sum(1 for a, _ in pares if a == "incluir") / n
-    p_inc_b = sum(1 for _, b in pares if b == "incluir") / n
+    n = len(pairs)
+    po = sum(1 for a, b in pairs if a == b) / n
+    p_inc_a = sum(1 for a, _ in pairs if a == "include") / n
+    p_inc_b = sum(1 for _, b in pairs if b == "include") / n
     pe = (p_inc_a * p_inc_b) + ((1 - p_inc_a) * (1 - p_inc_b))
     return round((po - pe) / (1 - pe), 4) if pe != 1.0 else 1.0
 
-def interpretar_kappa(k):
-    if k != k:    return "indeterminado (NaN)"
-    if k < 0:     return "sem concordância"
-    if k < 0.20:  return "leve"
-    if k < 0.40:  return "razoável"
-    if k < 0.60:  return "moderada"
-    if k < 0.80:  return "substancial"
-    return "quase perfeita"
+def interpret_kappa(k):
+    if k != k:    return "undetermined (NaN)"
+    if k < 0:     return "no agreement"
+    if k < 0.20:  return "slight"
+    if k < 0.40:  return "fair"
+    if k < 0.60:  return "moderate"
+    if k < 0.80:  return "substantial"
+    return "almost perfect"
 
-def distribuicao_frequencia(matriz_decisoes):
-    """Proporção de 'incluir' por artigo entre todas as rodadas."""
-    resultado = {}
-    for idx, decisoes in enumerate(matriz_decisoes):
-        validas = [d for d in decisoes if d in ("incluir", "excluir")]
-        if validas:
-            resultado[idx] = round(decisoes.count("incluir") / len(validas), 3)
+def frequency_distribution(decision_matrix):
+    """Proportion of 'include' per article across all rounds."""
+    result = {}
+    for idx, decisions in enumerate(decision_matrix):
+        valid = [d for d in decisions if d in ("include", "exclude")]
+        if valid:
+            result[idx] = round(decisions.count("include") / len(valid), 3)
         else:
-            resultado[idx] = None
-    return resultado
+            result[idx] = None
+    return result
 
-def decisao_por_maioria(decisoes, threshold=0.5):
+def majority_decision(decisions, threshold=0.5):
     """
-    Decisão final com threshold configurável.
-    threshold=0.5 → maioria simples (≥50% = incluir)
-    threshold=0.7 → 70% das rodadas devem dizer 'incluir'
-    Se nenhum threshold for atingido (zona cinza) → 'revisar'
+    Final decision with configurable threshold.
+    threshold=0.5 → simple majority (≥50% = include)
+    threshold=0.7 → 70% of rounds must say 'include'
+    If no threshold is reached (gray zone) → 'review'
     """
-    validas = [d for d in decisoes if d in ("incluir", "excluir")]
-    if not validas:
-        return "erro"
-    prop_inc = validas.count("incluir") / len(validas)
+    valid = [d for d in decisions if d in ("include", "exclude")]
+    if not valid:
+        return "error"
+    prop_inc = valid.count("include") / len(valid)
     if prop_inc >= threshold:
-        return "incluir"
+        return "include"
     if prop_inc <= (1.0 - threshold):
-        return "excluir"
-    return "revisar"
+        return "exclude"
+    return "review"
 
-def calcular_matriz_confusao(lista_humano, lista_llm):
-    """TP/FP/FN/TN com 'incluir' como classe positiva."""
-    tp = sum(1 for h, l in zip(lista_humano, lista_llm) if h=="incluir" and l=="incluir")
-    fp = sum(1 for h, l in zip(lista_humano, lista_llm) if h=="excluir" and l=="incluir")
-    fn = sum(1 for h, l in zip(lista_humano, lista_llm) if h=="incluir" and l=="excluir")
-    tn = sum(1 for h, l in zip(lista_humano, lista_llm) if h=="excluir" and l=="excluir")
+def calculate_confusion_matrix(human_list, llm_list):
+    """TP/FP/FN/TN with 'include' as positive class."""
+    tp = sum(1 for h, l in zip(human_list, llm_list) if h=="include" and l=="include")
+    fp = sum(1 for h, l in zip(human_list, llm_list) if h=="exclude" and l=="include")
+    fn = sum(1 for h, l in zip(human_list, llm_list) if h=="include" and l=="exclude")
+    tn = sum(1 for h, l in zip(human_list, llm_list) if h=="exclude" and l=="exclude")
     return {"TP": tp, "FP": fp, "FN": fn, "TN": tn}
 
 
 # ============================================================
-# CARREGAMENTO E PREPARAÇÃO DE DADOS
+# DATA LOADING AND PREPARATION
 # ============================================================
 
-def carregar_planilha(caminho):
+def load_spreadsheet(path):
     """
-    Lê planilha Excel. Detecta aba 'deduplicate' automaticamente.
-    Retorna (DataFrame, nome_aba).
+    Reads Excel spreadsheet. Automatically detects 'deduplicate' sheet.
+    Returns (DataFrame, sheet_name).
     """
-    wb_path = Path(caminho)
+    wb_path = Path(path)
     if not wb_path.exists():
-        raise FileNotFoundError(f"Arquivo não encontrado: {caminho}")
-    xls = pd.ExcelFile(caminho)
+        raise FileNotFoundError(f"File not found: {path}")
+    xls = pd.ExcelFile(path)
     if "deduplicate" in xls.sheet_names:
-        aba   = "deduplicate"
-        df_raw = pd.read_excel(caminho, sheet_name=aba, header=0)
+        sheet   = "deduplicate"
+        df_raw  = pd.read_excel(path, sheet_name=sheet, header=0)
         real_cols = df_raw.iloc[0].tolist()
         df_raw.columns = [
             str(c).strip() if str(c) != "nan" else f"_col{i}"
@@ -487,511 +503,523 @@ def carregar_planilha(caminho):
         ]
         df = df_raw.iloc[1:].reset_index(drop=True)
     else:
-        aba = xls.sheet_names[0]
-        df  = pd.read_excel(caminho, sheet_name=aba)
-    return df, aba
+        sheet = xls.sheet_names[0]
+        df    = pd.read_excel(path, sheet_name=sheet)
+    return df, sheet
 
-def listar_colunas(df):
+def list_columns(df):
     print()
     for i, col in enumerate(df.columns):
-        amostra = df[col].dropna().iloc[0] if df[col].dropna().shape[0] > 0 else ""
-        amostra_str = str(amostra)[:60].replace("\n", " ")
-        print(f"  [{i:2d}] {col:<35} ex: {amostra_str}")
+        sample = df[col].dropna().iloc[0] if df[col].dropna().shape[0] > 0 else ""
+        sample_str = str(sample)[:60].replace("\n", " ")
+        print(f"  [{i:2d}] {col:<35} e.g.: {sample_str}")
 
-def selecionar_coluna(df, prompt):
-    """Retorna nome da coluna selecionada, ou None se usuário digitar 'v'."""
-    listar_colunas(df)
+def select_column(df, prompt):
+    """Returns name of selected column, or None if user types 'v'."""
+    list_columns(df)
     while True:
         resp = input(
-            f"\n  {prompt} (número ou nome exato | 'v' para voltar): "
+            f"\n  {prompt} (number or exact name | 'v' to go back): "
         ).strip()
         if resp.lower() == "v":
             return None
         if resp.isdigit() and int(resp) < len(df.columns):
-            nome = df.columns[int(resp)]
-            log_interacao(prompt, f"{resp} → {nome}")
-            return nome
+            name = df.columns[int(resp)]
+            log_interaction(prompt, f"{resp} → {name}")
+            return name
         if resp in df.columns:
-            log_interacao(prompt, resp)
+            log_interaction(prompt, resp)
             return resp
-        print("  → Coluna não encontrada. Tente novamente ou 'v' para voltar.")
+        print("  → Column not found. Try again or 'v' to go back.")
 
-def extrair_texto_pdf(caminho_pdf, max_chars=8000):
-    if not PDF_DISPONIVEL:
+def extract_pdf_text(pdf_path, max_chars=8000):
+    if not PDF_AVAILABLE:
         return ""
     try:
-        reader = PdfReader(str(caminho_pdf))
-        texto  = "\n".join(page.extract_text() or "" for page in reader.pages)
-        return texto[:max_chars]
+        reader = PdfReader(str(pdf_path))
+        text   = "\n".join(page.extract_text() or "" for page in reader.pages)
+        return text[:max_chars]
     except Exception:
         return ""
 
-def construir_registros_de_pasta_pdf(pasta_pdf, df, col_titulo, col_pmid,
-                                      max_chars=ABSTRACT_PDF_MAX_CHARS):
-    """Constrói registros a partir de pasta de PDFs (com ou sem planilha)."""
-    pasta = Path(pasta_pdf)
-    pdfs_disponiveis = {p.stem.lower(): p for p in pasta.glob("*.pdf")}
-    pdfs_disponiveis.update({p.stem.lower(): p for p in pasta.glob("*.PDF")})
+def build_records_from_pdf_folder(pdf_folder, df, col_title, col_pmid,
+                                   max_chars=ABSTRACT_PDF_MAX_CHARS):
+    """Builds records from a PDF folder (with or without spreadsheet)."""
+    folder = Path(pdf_folder)
+    available_pdfs = {p.stem.lower(): p for p in folder.glob("*.pdf")}
+    available_pdfs.update({p.stem.lower(): p for p in folder.glob("*.PDF")})
 
-    registros    = []
-    n_encontrados = 0
+    records     = []
+    n_found     = 0
 
     if df is not None:
         for idx, row in df.iterrows():
-            titulo = str(row.get(col_titulo, "")).strip()
+            title  = str(row.get(col_title, "")).strip()
             pmid   = str(row.get(col_pmid, "")).strip() if col_pmid else ""
             pdf_path = None
-            if pmid and pmid.lower() in pdfs_disponiveis:
-                pdf_path = pdfs_disponiveis[pmid.lower()]
+            if pmid and pmid.lower() in available_pdfs:
+                pdf_path = available_pdfs[pmid.lower()]
             else:
-                titulo_norm = "".join(
-                    c for c in titulo.lower() if c.isalnum() or c == " "
+                title_norm = "".join(
+                    c for c in title.lower() if c.isalnum() or c == " "
                 )[:40].strip()
-                for stem, path in pdfs_disponiveis.items():
+                for stem, path in available_pdfs.items():
                     stem_norm = "".join(c for c in stem if c.isalnum() or c == " ")
-                    if titulo_norm and stem_norm.startswith(titulo_norm[:20]):
+                    if title_norm and stem_norm.startswith(title_norm[:20]):
                         pdf_path = path
                         break
             if pdf_path:
-                conteudo = extrair_texto_pdf(pdf_path, max_chars=max_chars)
-                n_encontrados += 1
+                content = extract_pdf_text(pdf_path, max_chars=max_chars)
+                n_found += 1
             else:
-                conteudo = "(PDF não encontrado — usando apenas título)"
-            registros.append({"titulo": titulo, "conteudo": conteudo,
-                               "pmid": pmid or str(idx)})
+                content = "(PDF not found — title only available)"
+            records.append({"title": title, "content": content,
+                             "pmid": pmid or str(idx)})
     else:
-        for stem, pdf_path in sorted(pdfs_disponiveis.items()):
-            conteudo = extrair_texto_pdf(pdf_path, max_chars=max_chars)
-            registros.append({"titulo": stem, "conteudo": conteudo, "pmid": stem})
-            n_encontrados += 1
+        for stem, pdf_path in sorted(available_pdfs.items()):
+            content = extract_pdf_text(pdf_path, max_chars=max_chars)
+            records.append({"title": stem, "content": content, "pmid": stem})
+            n_found += 1
 
-    log(f"PDFs associados/carregados: {n_encontrados}/{len(registros)} registros")
-    return registros
+    log(f"PDFs matched/loaded: {n_found}/{len(records)} records")
+    return records
 
-def adicionar_colunas_resultado(df_resultado, stats, n_registros, nome_versao):
+def add_result_columns(df_result, stats, n_records, version_name):
     """
-    Adiciona ao DataFrame duas colunas para uma versão do prompt:
-      - nome_versao       → decisão final (incluir/excluir/revisar/erro)
-      - nome_versao_freq  → frequência de inclusão (0.0 a 1.0)
+    Adds two columns to the DataFrame for a prompt version:
+      - version_name       → final decision (include/exclude/review/error)
+      - version_name_freq  → inclusion frequency (0.0 to 1.0)
     """
-    n = len(df_resultado)
-    decisoes   = stats["decisoes_finais"][:n]
-    frequencias = [stats["distribuicao"].get(i) for i in range(n)]
+    n = len(df_result)
+    decisions    = stats["final_decisions"][:n]
+    frequencies  = [stats["distribution"].get(i) for i in range(n)]
 
-    while len(decisoes) < n:
-        decisoes.append("sem_dado")
-    while len(frequencias) < n:
-        frequencias.append(None)
+    while len(decisions) < n:
+        decisions.append("no_data")
+    while len(frequencies) < n:
+        frequencies.append(None)
 
-    df_resultado[nome_versao]            = decisoes
-    df_resultado[f"{nome_versao}_freq"]  = frequencias
-    return df_resultado
+    df_result[version_name]            = decisions
+    df_result[f"{version_name}_freq"]  = frequencies
+    return df_result
 
 
 # ============================================================
-# COMUNICAÇÃO COM A API
+# API COMMUNICATION
 # ============================================================
 
-def construir_prompt_sistema(criterios_inclusao, criterios_exclusao,
-                              modo, versao=VERSAO_PROMPT):
-    modos_instrucao = {
-        "titulo":   "Avalie APENAS o título fornecido. Sem acesso ao abstract.",
-        "abstract": "Avalie o título e o abstract fornecidos.",
-        "pdf":      "Avalie o texto completo do artigo fornecido.",
+def build_system_prompt(inclusion_criteria, exclusion_criteria,
+                         mode, version=PROMPT_VERSION):
+    mode_instructions = {
+        "title":
+            "Evaluate ONLY the title provided. No access to abstract or full text.",
+        "abstract":
+            "Evaluate ONLY the abstract provided. "
+            "The title has already been screened in a previous step.",
+        "full_article":
+            "Evaluate ONLY the full text of the article provided. "
+            "The title has already been screened in a previous step.",
     }
-    return f"""Você é um assistente especializado em triagem de literatura científica
-para revisões de escopo (scoping reviews) em medicina veterinária.
-Versão do prompt: {versao}
+    return f"""You are an assistant specialized in screening scientific literature
+for scoping reviews in veterinary medicine.
+Prompt version: {version}
 
-SUA TAREFA:
-Avaliar se um registro científico deve ser INCLUÍDO ou EXCLUÍDO de uma
-revisão, com base nos critérios abaixo.
+YOUR TASK:
+Evaluate whether a scientific record should be INCLUDED or EXCLUDED from a
+review, based on the criteria below.
 
-MODO DE TRIAGEM:
-{modos_instrucao[modo]}
+SCREENING MODE:
+{mode_instructions[mode]}
 
-CRITÉRIOS DE INCLUSÃO:
-{criterios_inclusao}
+INCLUSION CRITERIA:
+{inclusion_criteria}
 
-CRITÉRIOS DE EXCLUSÃO:
-{criterios_exclusao}
+EXCLUSION CRITERIA:
+{exclusion_criteria}
 
-INSTRUÇÕES OBRIGATÓRIAS:
-- Em caso de dúvida, prefira INCLUIR (maximize sensibilidade)
-- Não use conhecimento externo — avalie apenas o texto fornecido
-- Responda EXCLUSIVAMENTE em JSON, sem texto adicional, sem markdown
+MANDATORY INSTRUCTIONS:
+- When in doubt, prefer INCLUDE (maximize sensitivity)
+- Do not use external knowledge — evaluate only the text provided
+- Respond EXCLUSIVELY in JSON, with no additional text, no markdown
 
-FORMATO DA RESPOSTA (JSON estrito):
+RESPONSE FORMAT (strict JSON):
 {{
-  "decisao": "incluir" ou "excluir",
-  "confianca": "alta", "media" ou "baixa",
-  "justificativa": "uma frase curta explicando a decisão"
+  "decision": "include" or "exclude",
+  "confidence": "high", "medium" or "low",
+  "justification": "one short sentence explaining the decision"
 }}"""
 
-def chamar_llm(cliente, prompt_sistema, titulo, conteudo):
-    msg_usuario = f"TÍTULO: {titulo}\n\nCONTEÚDO:\n{conteudo}"
+def call_llm(client, system_prompt, title, content, mode):
+    """
+    Calls the LLM API with mode-appropriate content.
+    - title mode: sends only the title
+    - abstract / full_article modes: sends only the content (abstract or full text)
+    """
+    if mode == "title":
+        user_msg = f"TITLE: {title}"
+    else:
+        user_msg = f"CONTENT:\n{content}"
     try:
-        resp = cliente.messages.create(
-            model=MODELO_LLM,
+        resp = client.messages.create(
+            model=LLM_MODEL,
             max_tokens=MAX_TOKENS,
-            temperature=TEMPERATURA,
-            system=prompt_sistema,
-            messages=[{"role": "user", "content": msg_usuario}]
+            temperature=TEMPERATURE,
+            system=system_prompt,
+            messages=[{"role": "user", "content": user_msg}]
         )
-        texto = resp.content[0].text.strip()
-        if "```" in texto:
-            partes = texto.split("```")
-            for p in partes:
+        text = resp.content[0].text.strip()
+        if "```" in text:
+            parts = text.split("```")
+            for p in parts:
                 p = p.strip()
                 if p.startswith("json"):
                     p = p[4:].strip()
                 if p.startswith("{"):
-                    texto = p
+                    text = p
                     break
-        resultado = json.loads(texto)
-        assert "decisao" in resultado
-        return resultado
+        result = json.loads(text)
+        assert "decision" in result
+        return result
     except Exception as e:
-        return {"decisao": "erro", "confianca": "N/A",
-                "justificativa": f"Erro: {str(e)[:80]}"}
+        return {"decision": "error", "confidence": "N/A",
+                "justification": f"Error: {str(e)[:80]}"}
 
 
 # ============================================================
-# TRIAGEM EM LOTE (múltiplas rodadas)
+# BATCH SCREENING (multiple rounds)
 # ============================================================
 
-def barra_progresso(atual, total, rodada, n_rodadas, largura=20):
-    """Barra de progresso ASCII in-place."""
-    proporcao  = atual / max(total, 1)
-    preenchido = int(largura * proporcao)
-    barra = "█" * preenchido + "░" * (largura - preenchido)
-    pct   = int(proporcao * 100)
-    texto = (f"  Rodada {rodada}/{n_rodadas}: [{barra}] {pct}% "
-             f"({atual}/{total} artigos)")
+def progress_bar(current, total, round_num, n_rounds, width=20):
+    """ASCII progress bar in-place."""
+    proportion = current / max(total, 1)
+    filled     = int(width * proportion)
+    bar = "█" * filled + "░" * (width - filled)
+    pct = int(proportion * 100)
+    text = (f"  Round {round_num}/{n_rounds}: [{bar}] {pct}% "
+            f"({current}/{total} articles)")
     if sys.stdout.isatty():
-        print(f"\r{texto}", end="", flush=True)
+        print(f"\r{text}", end="", flush=True)
     else:
-        if atual % 10 == 0 or atual == total:
-            print(texto)
+        if current % 10 == 0 or current == total:
+            print(text)
 
-def rodar_triagem_lote(cliente, prompt_sistema, registros, n_rodadas, modo):
-    """Executa N rodadas independentes. Retorna (matriz_d, matriz_c, matriz_j)."""
-    n       = len(registros)
-    matriz_d = [[None] * n_rodadas for _ in range(n)]
-    matriz_c = [[None] * n_rodadas for _ in range(n)]
-    matriz_j = [[None] * n_rodadas for _ in range(n)]
+def run_batch_screening(client, system_prompt, records, n_rounds, mode):
+    """Runs N independent rounds. Returns (matrix_d, matrix_c, matrix_j)."""
+    n        = len(records)
+    matrix_d = [[None] * n_rounds for _ in range(n)]
+    matrix_c = [[None] * n_rounds for _ in range(n)]
+    matrix_j = [[None] * n_rounds for _ in range(n)]
 
-    for rodada in range(n_rodadas):
-        log(f"Rodada {rodada+1}/{n_rodadas} iniciada ({n} registros)")
-        for i, reg in enumerate(registros):
-            res = chamar_llm(cliente, prompt_sistema, reg["titulo"], reg["conteudo"])
-            matriz_d[i][rodada] = res.get("decisao", "erro")
-            matriz_c[i][rodada] = res.get("confianca", "N/A")
-            matriz_j[i][rodada] = res.get("justificativa", "")
-            barra_progresso(i + 1, n, rodada + 1, n_rodadas)
-            time.sleep(PAUSA_ENTRE_CHAMADAS)
+    for round_num in range(n_rounds):
+        log(f"Round {round_num+1}/{n_rounds} started ({n} records)")
+        for i, rec in enumerate(records):
+            res = call_llm(client, system_prompt, rec["title"], rec["content"], mode)
+            matrix_d[i][round_num] = res.get("decision", "error")
+            matrix_c[i][round_num] = res.get("confidence", "N/A")
+            matrix_j[i][round_num] = res.get("justification", "")
+            progress_bar(i + 1, n, round_num + 1, n_rounds)
+            time.sleep(PAUSE_BETWEEN_CALLS)
         if sys.stdout.isatty():
             print()
-        log(f"Rodada {rodada+1} concluída.")
-    return matriz_d, matriz_c, matriz_j
+        log(f"Round {round_num+1} completed.")
+    return matrix_d, matrix_c, matrix_j
 
-def calcular_estatisticas_rodadas(matriz_decisoes, n_rodadas, threshold=0.5):
+def calculate_round_stats(decision_matrix, n_rounds, threshold=0.5):
     """
-    Calcula kappas par a par, distribuição de frequência e decisão por maioria.
-    O parâmetro threshold é passado para decisao_por_maioria().
+    Calculates pairwise kappas, frequency distribution and majority decision.
+    The threshold parameter is passed to majority_decision().
     """
-    n_registros = len(matriz_decisoes)
+    n_records = len(decision_matrix)
     kappas = {}
-    for i in range(n_rodadas):
-        for j in range(i + 1, n_rodadas):
-            col_i = [matriz_decisoes[r][i] for r in range(n_registros)]
-            col_j = [matriz_decisoes[r][j] for r in range(n_registros)]
-            kappas[f"R{i+1}xR{j+1}"] = calcular_kappa(col_i, col_j)
+    for i in range(n_rounds):
+        for j in range(i + 1, n_rounds):
+            col_i = [decision_matrix[r][i] for r in range(n_records)]
+            col_j = [decision_matrix[r][j] for r in range(n_records)]
+            kappas[f"R{i+1}xR{j+1}"] = calculate_kappa(col_i, col_j)
 
-    kappa_medio = round(
+    mean_kappa = round(
         sum(v for v in kappas.values() if v == v) /
         max(1, sum(1 for v in kappas.values() if v == v)), 4
     )
-    dist = distribuicao_frequencia(matriz_decisoes)
-    decisoes_finais = [
-        decisao_por_maioria(matriz_decisoes[r], threshold)
-        for r in range(n_registros)
+    dist = frequency_distribution(decision_matrix)
+    final_decisions = [
+        majority_decision(decision_matrix[r], threshold)
+        for r in range(n_records)
     ]
-    return {"kappas": kappas, "kappa_medio": kappa_medio,
-            "distribuicao": dist, "decisoes_finais": decisoes_finais}
+    return {"kappas": kappas, "mean_kappa": mean_kappa,
+            "distribution": dist, "final_decisions": final_decisions}
 
-def imprimir_estatisticas(stats, n_rodadas, threshold=0.5):
-    subsecao("Estatísticas das rodadas do LLM")
-    log(f"Threshold de maioria: {threshold*100:.0f}%")
-    log(f"Kappa médio entre rodadas: {stats['kappa_medio']:.4f} "
-        f"({interpretar_kappa(stats['kappa_medio'])})")
-    for par, k in stats["kappas"].items():
-        log(f"  Kappa {par}: {k:.4f}")
-    decisoes = stats["decisoes_finais"]
-    n_inc = decisoes.count("incluir")
-    n_exc = decisoes.count("excluir")
-    n_rev = decisoes.count("revisar")
-    n_err = decisoes.count("erro")
-    total = len(decisoes)
-    log(f"Decisões finais (threshold {threshold*100:.0f}%, {n_rodadas} rodadas):")
-    log(f"  Incluir:  {n_inc} ({n_inc/total*100:.1f}%)")
-    log(f"  Excluir:  {n_exc} ({n_exc/total*100:.1f}%)")
-    log(f"  Revisar:  {n_rev} (zona cinza / empate — revisão humana)")
-    log(f"  Erro:     {n_err}")
-    borderline = [idx for idx, prop in stats["distribuicao"].items()
+def print_statistics(stats, n_rounds, threshold=0.5):
+    subsection("LLM Round Statistics")
+    log(f"Majority threshold: {threshold*100:.0f}%")
+    log(f"Mean inter-round kappa: {stats['mean_kappa']:.4f} "
+        f"({interpret_kappa(stats['mean_kappa'])})")
+    for pair, k in stats["kappas"].items():
+        log(f"  Kappa {pair}: {k:.4f}")
+    decisions = stats["final_decisions"]
+    n_inc = decisions.count("include")
+    n_exc = decisions.count("exclude")
+    n_rev = decisions.count("review")
+    n_err = decisions.count("error")
+    total = len(decisions)
+    log(f"Final decisions (threshold {threshold*100:.0f}%, {n_rounds} rounds):")
+    log(f"  Include: {n_inc} ({n_inc/total*100:.1f}%)")
+    log(f"  Exclude: {n_exc} ({n_exc/total*100:.1f}%)")
+    log(f"  Review:  {n_rev} (gray zone / tie — human review)")
+    log(f"  Error:   {n_err}")
+    borderline = [idx for idx, prop in stats["distribution"].items()
                   if prop is not None and 0.3 < prop < 0.7]
-    log(f"Artigos borderline (decisão incerta): {len(borderline)}")
+    log(f"Borderline articles (uncertain decision): {len(borderline)}")
 
 
 # ============================================================
-# REVISÃO MANUAL INTERATIVA
+# INTERACTIVE MANUAL REVIEW
 # ============================================================
 
-def selecionar_amostra_estratificada(decisoes_finais, proporcao, semente,
-                                      excluir_indices=None):
-    random.seed(semente)
-    if excluir_indices is None:
-        excluir_indices = set()
-    indices_incluir = [i for i, d in enumerate(decisoes_finais)
-                       if d == "incluir" and i not in excluir_indices]
-    indices_excluir = [i for i, d in enumerate(decisoes_finais)
-                       if d == "excluir" and i not in excluir_indices]
-    n_inc = max(1, round(len(indices_incluir) * proporcao))
-    n_exc = max(1, round(len(indices_excluir) * proporcao))
-    amostra = (
-        random.sample(indices_incluir, min(n_inc, len(indices_incluir))) +
-        random.sample(indices_excluir, min(n_exc, len(indices_excluir)))
+def select_stratified_sample(final_decisions, proportion, seed,
+                              exclude_indices=None):
+    random.seed(seed)
+    if exclude_indices is None:
+        exclude_indices = set()
+    include_indices = [i for i, d in enumerate(final_decisions)
+                       if d == "include" and i not in exclude_indices]
+    exclude_idx     = [i for i, d in enumerate(final_decisions)
+                       if d == "exclude" and i not in exclude_indices]
+    n_inc = max(1, round(len(include_indices) * proportion))
+    n_exc = max(1, round(len(exclude_idx) * proportion))
+    sample = (
+        random.sample(include_indices, min(n_inc, len(include_indices))) +
+        random.sample(exclude_idx,     min(n_exc, len(exclude_idx)))
     )
-    random.shuffle(amostra)
-    return amostra
+    random.shuffle(sample)
+    return sample
 
-def revisao_manual_interativa(registros, indices_amostra, decisoes_llm, modo):
+def interactive_manual_review(records, sample_indices, llm_decisions, mode):
     """
-    Revisão manual para um único revisor.
-    Retorna (decisoes_humanas dict, kappa float).
+    Manual review for a single reviewer.
+    Returns (human_decisions dict, kappa float).
     """
     print()
-    print(wrap(f"  {len(indices_amostra)} artigos serão apresentados para revisão."))
+    print(wrap(f"  {len(sample_indices)} articles will be presented for review."))
     print()
-    print("  Teclas disponíveis durante a revisão:")
-    print("    y = incluir este artigo")
-    print("    n = excluir este artigo")
-    print("    s = pular (não registrar decisão para este artigo)")
+    print("  Keys available during review:")
+    print("    y = include this article")
+    print("    n = exclude this article")
+    print("    s = skip (do not record a decision for this article)")
     print()
-    print(wrap("O LLM já avaliou estes artigos — sua avaliação será comparada."))
-    input("\n  Pressione ENTER para começar...")
+    print(wrap("The LLM has already evaluated these articles — your evaluation will be compared."))
+    input("\n  Press ENTER to begin...")
 
-    decisoes_humanas = {}
-    for num, idx in enumerate(indices_amostra, 1):
-        reg        = registros[idx]
-        decisao_llm = decisoes_llm[idx]
+    human_decisions = {}
+    for num, idx in enumerate(sample_indices, 1):
+        rec         = records[idx]
+        llm_decision = llm_decisions[idx]
+
         print()
-        linha("─")
-        print(f"  Artigo {num}/{len(indices_amostra)}")
-        linha("─")
-        print(wrap(f"TÍTULO: {reg['titulo']}"))
-        if modo != "titulo" and reg["conteudo"]:
-            conteudo_curto = str(reg["conteudo"])[:600].replace("\n", " ")
+        line("─")
+        print(f"  Article {num}/{len(sample_indices)}")
+        line("─")
+        print(wrap(f"TITLE: {rec['title']}"))
+        if mode != "title" and rec["content"]:
+            short_content = str(rec["content"])[:600].replace("\n", " ")
             print()
-            print(wrap(f"CONTEÚDO: {conteudo_curto}..."))
+            print(wrap(f"CONTENT: {short_content}..."))
         print()
-        resp = perguntar("Decisão: [y=incluir | n=excluir | s=pular] →",
-                         opcoes=["y", "n", "s"], registrar=True)
+        resp = ask("Decision: [y=include | n=exclude | s=skip] →",
+                   options=["y", "n", "s"], record=True)
         if resp == "s":
-            print("  → Pulado.")
+            print("  → Skipped.")
             continue
-        decisao_humana = "incluir" if resp == "y" else "excluir"
-        decisoes_humanas[idx] = decisao_humana
-        concordou = "✓ Concordância" if decisao_humana == decisao_llm else "✗ Discordância"
-        print(f"  → Sua decisão: {decisao_humana.upper()} | "
-              f"LLM: {decisao_llm.upper()} | {concordou}")
+        human_decision = "include" if resp == "y" else "exclude"
+        human_decisions[idx] = human_decision
+        agreed = "✓ Agreement" if human_decision == llm_decision else "✗ Disagreement"
+        print(f"  → Your decision: {human_decision.upper()} | "
+              f"LLM: {llm_decision.upper()} | {agreed}")
 
-    lista_humano = [decisoes_humanas[i] for i in indices_amostra if i in decisoes_humanas]
-    lista_llm    = [decisoes_llm[i]     for i in indices_amostra if i in decisoes_humanas]
-    kappa = calcular_kappa(lista_humano, lista_llm)
-    subsecao("Resultado da revisão")
-    concordancias = sum(1 for h, l in zip(lista_humano, lista_llm) if h == l)
-    log(f"Artigos revisados: {len(lista_humano)}")
-    log(f"Concordâncias: {concordancias} ({concordancias/max(1,len(lista_humano))*100:.1f}%)")
-    log(f"Kappa humano-LLM: {kappa:.4f} ({interpretar_kappa(kappa)})")
-    return decisoes_humanas, kappa
+    human_list = [human_decisions[i] for i in sample_indices if i in human_decisions]
+    llm_list   = [llm_decisions[i]   for i in sample_indices if i in human_decisions]
+    kappa = calculate_kappa(human_list, llm_list)
+    subsection("Review Result")
+    agreements = sum(1 for h, l in zip(human_list, llm_list) if h == l)
+    log(f"Articles reviewed: {len(human_list)}")
+    log(f"Agreements: {agreements} ({agreements/max(1,len(human_list))*100:.1f}%)")
+    log(f"Human-LLM kappa: {kappa:.4f} ({interpret_kappa(kappa)})")
+    return human_decisions, kappa
 
-def revisao_multiplos_revisores(indices_amostra, registros, decisoes_llm,
-                                 modo, n_revisores):
+def multi_reviewer_review(sample_indices, records, llm_decisions,
+                           mode, n_reviewers):
     """
-    Revisão manual para n_revisores revisores independentes.
-    Retorna (lista_decisoes_obs, kappas_obs_llm, kappas_inter_obs, kappa_consenso).
+    Manual review for n_reviewers independent reviewers.
+    Returns (reviewer_decisions_list, kappas_reviewer_llm, kappas_inter_reviewer, consensus_kappa).
     """
-    lista_decisoes_obs = []
-    kappas_obs_llm     = []
+    reviewer_decisions_list = []
+    kappas_reviewer_llm     = []
 
-    for rev_num in range(1, n_revisores + 1):
-        if n_revisores > 1:
-            subsecao(f"Revisão manual — Revisor {rev_num}/{n_revisores}")
-            print(wrap(f"Revisor {rev_num}: avalie de forma independente, "
-                       "sem consultar os outros revisores."))
+    for rev_num in range(1, n_reviewers + 1):
+        if n_reviewers > 1:
+            subsection(f"Manual Review — Reviewer {rev_num}/{n_reviewers}")
+            print(wrap(f"Reviewer {rev_num}: evaluate independently, "
+                       "without consulting the other reviewers."))
         else:
-            subsecao("Revisão manual")
-        decisoes, kappa = revisao_manual_interativa(
-            registros, indices_amostra, decisoes_llm, modo
+            subsection("Manual Review")
+        decisions, kappa = interactive_manual_review(
+            records, sample_indices, llm_decisions, mode
         )
-        lista_decisoes_obs.append(decisoes)
-        kappas_obs_llm.append(kappa)
+        reviewer_decisions_list.append(decisions)
+        kappas_reviewer_llm.append(kappa)
 
-    # Kappas inter-observadores
-    kappas_inter_obs = {}
-    if n_revisores > 1:
-        for (i, dec_i), (j, dec_j) in combinations(enumerate(lista_decisoes_obs), 2):
-            indices_comuns = set(dec_i.keys()) & set(dec_j.keys())
-            if indices_comuns:
-                la = [dec_i[k] for k in sorted(indices_comuns)]
-                lb = [dec_j[k] for k in sorted(indices_comuns)]
-                kappas_inter_obs[(i + 1, j + 1)] = calcular_kappa(la, lb)
+    # Inter-reviewer kappas
+    kappas_inter_reviewer = {}
+    if n_reviewers > 1:
+        for (i, dec_i), (j, dec_j) in combinations(enumerate(reviewer_decisions_list), 2):
+            common_indices = set(dec_i.keys()) & set(dec_j.keys())
+            if common_indices:
+                la = [dec_i[k] for k in sorted(common_indices)]
+                lb = [dec_j[k] for k in sorted(common_indices)]
+                kappas_inter_reviewer[(i + 1, j + 1)] = calculate_kappa(la, lb)
 
-    # Kappa de consenso (maioria dos revisores) vs LLM
-    if n_revisores > 1:
-        consenso = {}
-        for idx in indices_amostra:
-            votos = [d.get(idx) for d in lista_decisoes_obs if idx in d]
-            if votos:
-                consenso[idx] = decisao_por_maioria(votos)
-        lista_cons  = [consenso[i] for i in indices_amostra if i in consenso]
-        lista_llm_c = [decisoes_llm[i] for i in indices_amostra if i in consenso]
-        kappa_consenso = calcular_kappa(lista_cons, lista_llm_c)
+    # Consensus kappa (majority of reviewers) vs LLM
+    if n_reviewers > 1:
+        consensus = {}
+        for idx in sample_indices:
+            votes = [d.get(idx) for d in reviewer_decisions_list if idx in d]
+            if votes:
+                consensus[idx] = majority_decision(votes)
+        consensus_list = [consensus[i] for i in sample_indices if i in consensus]
+        llm_list_c     = [llm_decisions[i] for i in sample_indices if i in consensus]
+        consensus_kappa = calculate_kappa(consensus_list, llm_list_c)
     else:
-        kappa_consenso = kappas_obs_llm[0]
+        consensus_kappa = kappas_reviewer_llm[0]
 
-    return lista_decisoes_obs, kappas_obs_llm, kappas_inter_obs, kappa_consenso
+    return reviewer_decisions_list, kappas_reviewer_llm, kappas_inter_reviewer, consensus_kappa
 
-def imprimir_resultados_revisores(kappas_obs_llm, kappas_inter_obs, n_revisores):
-    subsecao("Resultado da revisão manual — resumo de kappas")
-    for i, k in enumerate(kappas_obs_llm, 1):
-        log(f"  Revisor {i} vs LLM: {k:.4f} ({interpretar_kappa(k)})")
-    if n_revisores > 1:
-        log("  --- Kappa inter-observadores ---")
-        for (i, j), k in kappas_inter_obs.items():
-            log(f"  Revisor {i} vs Revisor {j}: {k:.4f} ({interpretar_kappa(k)})")
-        log(f"  Threshold de referência: {THRESHOLD_KAPPA} "
-            f"(Landis & Koch, 1977 — 'substancial')")
+def print_reviewer_results(kappas_reviewer_llm, kappas_inter_reviewer, n_reviewers):
+    subsection("Manual Review Result — Kappa Summary")
+    for i, k in enumerate(kappas_reviewer_llm, 1):
+        log(f"  Reviewer {i} vs LLM: {k:.4f} ({interpret_kappa(k)})")
+    if n_reviewers > 1:
+        log("  --- Inter-reviewer kappa ---")
+        for (i, j), k in kappas_inter_reviewer.items():
+            log(f"  Reviewer {i} vs Reviewer {j}: {k:.4f} ({interpret_kappa(k)})")
+        log(f"  Reference threshold: {THRESHOLD_KAPPA} "
+            f"(Landis & Koch, 1977 — 'substantial')")
 
 
 # ============================================================
-# CALIBRAÇÃO DO PROMPT
+# PROMPT CALIBRATION
 # ============================================================
 
-def calibrar_prompt(prompt_atual, criterios_inclusao, criterios_exclusao,
-                    modo, discordancias_resumo, versao_atual):
-    subsecao("Calibração do prompt")
-    print(wrap("Casos de discordância entre revisores e LLM:"))
+def calibrate_prompt(current_prompt, inclusion_criteria, exclusion_criteria,
+                     mode, discordances_summary, current_version):
+    subsection("Prompt Calibration")
+    print(wrap("Discordance cases between reviewers and LLM:"))
     print()
-    for i, caso in enumerate(discordancias_resumo[:5], 1):
-        print(f"  [{i}] {str(caso['titulo'])[:70]}")
-        print(f"       Humano: {caso['humano']} | LLM: {caso['llm']}")
+    for i, case in enumerate(discordances_summary[:5], 1):
+        print(f"  [{i}] {str(case['title'])[:70]}")
+        print(f"       Human: {case['human']} | LLM: {case['llm']}")
         print()
-    editar = perguntar("Deseja editar os critérios antes de rodar mais rodadas?",
-                       opcoes=["s", "n"])
-    partes     = versao_atual.split(".")
-    nova_versao = f"{partes[0]}.{int(partes[-1]) + 1}"
+    edit = ask("Do you want to edit the criteria before running more rounds?",
+               options=["y", "n"])
+    parts       = current_version.split(".")
+    new_version = f"{parts[0]}.{int(parts[-1]) + 1}"
 
-    if editar == "n":
-        novo_prompt = construir_prompt_sistema(
-            criterios_inclusao, criterios_exclusao, modo, nova_versao)
-        return novo_prompt, criterios_inclusao, criterios_exclusao, nova_versao
-
-    print()
-    print("  Critérios de inclusão atuais:")
-    print(wrap(criterios_inclusao, indent=4))
-    editar_inc = perguntar("Editar critérios de INCLUSÃO?", opcoes=["s", "n"])
-    if editar_inc == "s":
-        criterios_inclusao = perguntar_multilinhas("Digite os novos critérios de INCLUSÃO:")
+    if edit == "n":
+        new_prompt = build_system_prompt(
+            inclusion_criteria, exclusion_criteria, mode, new_version)
+        return new_prompt, inclusion_criteria, exclusion_criteria, new_version
 
     print()
-    print("  Critérios de exclusão atuais:")
-    print(wrap(criterios_exclusao, indent=4))
-    editar_exc = perguntar("Editar critérios de EXCLUSÃO?", opcoes=["s", "n"])
-    if editar_exc == "s":
-        criterios_exclusao = perguntar_multilinhas("Digite os novos critérios de EXCLUSÃO:")
+    print("  Current inclusion criteria:")
+    print(wrap(inclusion_criteria, indent=4))
+    edit_inc = ask("Edit INCLUSION criteria?", options=["y", "n"])
+    if edit_inc == "y":
+        inclusion_criteria = ask_multiline("Enter new INCLUSION criteria:")
 
-    novo_prompt = construir_prompt_sistema(
-        criterios_inclusao, criterios_exclusao, modo, nova_versao)
-    log(f"Prompt calibrado. Nova versão: {nova_versao}")
-    log(f"Hash do novo prompt: {hashlib.sha256(novo_prompt.encode()).hexdigest()[:12]}")
-    return novo_prompt, criterios_inclusao, criterios_exclusao, nova_versao
+    print()
+    print("  Current exclusion criteria:")
+    print(wrap(exclusion_criteria, indent=4))
+    edit_exc = ask("Edit EXCLUSION criteria?", options=["y", "n"])
+    if edit_exc == "y":
+        exclusion_criteria = ask_multiline("Enter new EXCLUSION criteria:")
+
+    new_prompt = build_system_prompt(
+        inclusion_criteria, exclusion_criteria, mode, new_version)
+    log(f"Prompt calibrated. New version: {new_version}")
+    log(f"New prompt hash: {hashlib.sha256(new_prompt.encode()).hexdigest()[:12]}")
+    return new_prompt, inclusion_criteria, exclusion_criteria, new_version
 
 
 # ============================================================
-# GERAÇÃO DO FLUXOGRAMA PPT
+# PPT FLOWCHART GENERATION
 # ============================================================
 
-def gerar_ppt_fluxograma(resumo, pasta_saida):
+def generate_ppt_flowchart(summary, output_folder):
     """
-    Gera um arquivo PowerPoint com fluxograma de processo do protocolo
-    executado. Salvo em pasta_saida como fluxograma_triagem_<modo>_<ts>.pptx.
+    Generates a PowerPoint file with a process flowchart of the executed
+    protocol. Saved in output_folder as flowchart_screening_<mode>_<ts>.pptx.
 
-    resumo — dict com metadados da execução (construído em main())
-    pasta_saida — Path ou str com a pasta de destino
+    summary      — dict with execution metadata (built in main())
+    output_folder — Path or str with the destination folder
     """
-    if not PPT_DISPONIVEL:
-        log("⚠ python-pptx não instalado. PPT não gerado.")
-        log("  Para instalar: pip install python-pptx")
+    if not PPT_AVAILABLE:
+        log("⚠ python-pptx not installed. PPT not generated.")
+        log("  To install: pip install python-pptx")
         return None
 
     from pptx.oxml.ns import qn
 
-    # ── Cores ──────────────────────────────────────────────────
-    AZUL_LLM   = RGBColor(0x2E, 0x75, 0xB6)
-    VERDE_OK   = RGBColor(0x38, 0x86, 0x38)
-    LARANJA    = RGBColor(0xC5, 0x5A, 0x11)
-    ROXO_REV   = RGBColor(0x70, 0x30, 0xA0)
-    AMARELO_D  = RGBColor(0xFF, 0xC0, 0x00)
-    CINZA      = RGBColor(0xA0, 0xA0, 0xA0)
-    BRANCO     = RGBColor(0xFF, 0xFF, 0xFF)
-    PRETO      = RGBColor(0x00, 0x00, 0x00)
-    CINZA_BORD = RGBColor(0x40, 0x40, 0x40)
+    # ── Colors ─────────────────────────────────────────────────
+    BLUE_LLM  = RGBColor(0x2E, 0x75, 0xB6)
+    GREEN_OK  = RGBColor(0x38, 0x86, 0x38)
+    ORANGE    = RGBColor(0xC5, 0x5A, 0x11)
+    PURPLE_R  = RGBColor(0x70, 0x30, 0xA0)
+    YELLOW_D  = RGBColor(0xFF, 0xC0, 0x00)
+    GRAY      = RGBColor(0xA0, 0xA0, 0xA0)
+    WHITE     = RGBColor(0xFF, 0xFF, 0xFF)
+    BLACK     = RGBColor(0x00, 0x00, 0x00)
+    GRAY_BORD = RGBColor(0x40, 0x40, 0x40)
 
-    # ── Helpers ─────────────────────────────────────────────────
-    def _add_box(slide, linhas_texto, x, y, w, h, cor_fundo,
-                 cor_texto=None, diamond=False, bold_first=True):
-        if cor_texto is None:
-            cor_texto = BRANCO if cor_fundo != AMARELO_D else PRETO
+    # ── Helpers ──────────────────────────────────────────────────
+    def _add_box(slide, text_lines, x, y, w, h, fill_color,
+                 text_color=None, diamond=False, bold_first=True):
+        if text_color is None:
+            text_color = WHITE if fill_color != YELLOW_D else BLACK
         shape_type = 4 if diamond else 5   # 4=diamond, 5=rounded_rect
         shp = slide.shapes.add_shape(
             shape_type, Inches(x), Inches(y), Inches(w), Inches(h)
         )
         shp.fill.solid()
-        shp.fill.fore_color.rgb = cor_fundo
-        shp.line.color.rgb = CINZA_BORD
+        shp.fill.fore_color.rgb = fill_color
+        shp.line.color.rgb = GRAY_BORD
         shp.line.width = Pt(0.75)
 
         tf = shp.text_frame
         tf.word_wrap = True
-        # vertical centering via XML
         try:
             from pptx.enum.text import MSO_ANCHOR
             tf.vertical_anchor = MSO_ANCHOR.MIDDLE
         except Exception:
             pass
 
-        for idx_l, linha_txt in enumerate(linhas_texto):
+        for idx_l, line_txt in enumerate(text_lines):
             p = tf.paragraphs[0] if idx_l == 0 else tf.add_paragraph()
-            p.text = linha_txt
+            p.text = line_txt
             p.alignment = PP_ALIGN.CENTER
-            p.font.size   = Pt(9)
-            p.font.color.rgb = cor_texto
+            p.font.size      = Pt(9)
+            p.font.color.rgb = text_color
             if idx_l == 0 and bold_first:
                 p.font.bold = True
         return shp
 
-    def _add_line(slide, x1, y1, x2, y2, cor=None, largura_pt=1.5):
-        if cor is None:
-            cor = CINZA_BORD
+    def _add_line(slide, x1, y1, x2, y2, color=None, width_pt=1.5):
+        if color is None:
+            color = GRAY_BORD
         conn = slide.shapes.add_connector(
             MSO_CONNECTOR_TYPE.STRAIGHT,
             Inches(x1), Inches(y1), Inches(x2), Inches(y2)
         )
-        conn.line.width = Pt(largura_pt)
-        conn.line.color.rgb = cor
-        # Adiciona seta na ponta final via XML
+        conn.line.width = Pt(width_pt)
+        conn.line.color.rgb = color
         try:
             ln = conn.line._ln
             tail = ln.find(qn("a:tailEnd"))
@@ -1010,19 +1038,19 @@ def gerar_ppt_fluxograma(resumo, pasta_saida):
             pass
         return conn
 
-    def _add_label(slide, texto, x, y, w=0.7, h=0.25, cor=PRETO):
+    def _add_label(slide, text, x, y, w=0.7, h=0.25, color=BLACK):
         txb = slide.shapes.add_textbox(Inches(x), Inches(y), Inches(w), Inches(h))
         tf  = txb.text_frame
         p   = tf.paragraphs[0]
-        p.text = texto
-        p.font.size  = Pt(8)
-        p.font.color.rgb = cor
-        p.font.italic = True
-        p.alignment  = PP_ALIGN.CENTER
+        p.text = text
+        p.font.size      = Pt(8)
+        p.font.color.rgb = color
+        p.font.italic    = True
+        p.alignment      = PP_ALIGN.CENTER
         return txb
 
     def kf(val):
-        """Formata valor de kappa para exibição."""
+        """Format kappa value for display."""
         if val is None:
             return "N/A"
         try:
@@ -1031,759 +1059,743 @@ def gerar_ppt_fluxograma(resumo, pasta_saida):
         except Exception:
             return "N/A"
 
-    # ── Dados do resumo ─────────────────────────────────────────
-    modo         = resumo.get("modo", "?")
-    n_reg        = resumo.get("n_registros", "?")
-    n_rod        = resumo.get("n_rodadas_inicial", "?")
-    k_inter      = resumo.get("kappa_inter_rodadas", None)
-    thresh       = resumo.get("threshold_maioria", 0.5)
-    n_inc0       = resumo.get("n_inc_inicial", "?")
-    n_exc0       = resumo.get("n_exc_inicial", "?")
-    n_rev0       = resumo.get("n_rev_inicial", "?")
-    n_revs       = resumo.get("n_revisores", 1)
-    k_h          = resumo.get("kappa_consenso", None)
-    calibrou     = resumo.get("calibrou", False)
-    versao_calib = resumo.get("versao_calib", "1.1")
-    n_rod_c      = resumo.get("n_rodadas_calib", N_RODADAS_CALIBRACAO)
-    k_h2         = resumo.get("kappa_pos_calib", None)
-    n_inc_f      = resumo.get("n_inc_final", n_inc0)
-    n_exc_f      = resumo.get("n_exc_final", n_exc0)
-    n_rev_f      = resumo.get("n_rev_final", n_rev0)
-    data_exec    = resumo.get("data", datetime.now().strftime("%Y-%m-%d %H:%M"))
+    # ── Summary data ────────────────────────────────────────────
+    mode         = summary.get("mode", "?")
+    n_rec        = summary.get("n_records", "?")
+    n_rod        = summary.get("n_rounds_initial", "?")
+    k_inter      = summary.get("kappa_inter_rounds", None)
+    thresh       = summary.get("majority_threshold", 0.5)
+    n_inc0       = summary.get("n_inc_initial", "?")
+    n_exc0       = summary.get("n_exc_initial", "?")
+    n_rev0       = summary.get("n_rev_initial", "?")
+    n_revs       = summary.get("n_reviewers", 1)
+    k_h          = summary.get("consensus_kappa", None)
+    calibrated   = summary.get("calibrated", False)
+    calib_ver    = summary.get("calibration_version", "1.1")
+    n_rod_c      = summary.get("n_rounds_calib", N_ROUNDS_CALIBRATION)
+    k_h2         = summary.get("kappa_post_calib", None)
+    n_inc_f      = summary.get("n_inc_final", n_inc0)
+    n_exc_f      = summary.get("n_exc_final", n_exc0)
+    n_rev_f      = summary.get("n_rev_final", n_rev0)
+    exec_date    = summary.get("date", datetime.now().strftime("%Y-%m-%d %H:%M"))
 
-    # ── Criar apresentação ─────────────────────────────────────
+    # ── Create presentation ────────────────────────────────────
     prs = Presentation()
     prs.slide_width  = Inches(10)
     prs.slide_height = Inches(7.5)
-    layout_branco = prs.slide_layouts[6]  # blank
+    blank_layout = prs.slide_layouts[6]  # blank
 
-    # ─── SLIDE 1: Capa ─────────────────────────────────────────
-    s1 = prs.slides.add_slide(layout_branco)
-    # Fundo
+    # ─── SLIDE 1: Cover ────────────────────────────────────────
+    s1 = prs.slides.add_slide(blank_layout)
     bg = s1.shapes.add_shape(1, Inches(0), Inches(0), Inches(10), Inches(7.5))
     bg.fill.solid()
     bg.fill.fore_color.rgb = RGBColor(0xF2, 0xF2, 0xF2)
     bg.line.fill.background()
 
-    def _add_title_text(slide, texto, x, y, w, h, size, bold=False, cor=PRETO):
+    def _add_title_text(slide, text, x, y, w, h, size, bold=False, color=BLACK):
         txb = slide.shapes.add_textbox(Inches(x), Inches(y), Inches(w), Inches(h))
         tf  = txb.text_frame
         tf.word_wrap = True
         p   = tf.paragraphs[0]
-        p.text = texto
-        p.font.size  = Pt(size)
-        p.font.bold  = bold
-        p.font.color.rgb = cor
-        p.alignment  = PP_ALIGN.CENTER
+        p.text = text
+        p.font.size      = Pt(size)
+        p.font.bold      = bold
+        p.font.color.rgb = color
+        p.alignment      = PP_ALIGN.CENTER
         return txb
 
     _add_title_text(s1,
-        "FLUXOGRAMA DE TRIAGEM ASSISTIDA POR IA",
-        0.5, 1.5, 9, 1.0, 22, bold=True, cor=AZUL_LLM)
+        "AI-ASSISTED SCREENING FLOWCHART",
+        0.5, 1.5, 9, 1.0, 22, bold=True, color=BLUE_LLM)
     _add_title_text(s1,
-        f"Protocolo executado em {data_exec}",
-        0.5, 2.6, 9, 0.5, 13, cor=RGBColor(0x40, 0x40, 0x40))
+        f"Protocol executed on {exec_date}",
+        0.5, 2.6, 9, 0.5, 13, color=RGBColor(0x40, 0x40, 0x40))
     _add_title_text(s1,
-        f"Modelo: {MODELO_LLM}  |  Modo: {modo}  |  "
-        f"Threshold maioria: {thresh*100:.0f}%  |  "
-        f"Revisores: {n_revs}",
-        0.5, 3.2, 9, 0.5, 11, cor=RGBColor(0x40, 0x40, 0x40))
+        f"Model: {LLM_MODEL}  |  Mode: {mode}  |  "
+        f"Majority threshold: {thresh*100:.0f}%  |  "
+        f"Reviewers: {n_revs}",
+        0.5, 3.2, 9, 0.5, 11, color=RGBColor(0x40, 0x40, 0x40))
     _add_title_text(s1,
         "Screening Tool v4 — Luz Pereira, FMVZ-USP",
-        0.5, 6.5, 9, 0.5, 10, cor=CINZA)
+        0.5, 6.5, 9, 0.5, 10, color=GRAY)
 
-    # ─── SLIDE 2: Fluxograma ────────────────────────────────────
-    s2 = prs.slides.add_slide(layout_branco)
+    # ─── SLIDE 2: Flowchart ─────────────────────────────────────
+    s2 = prs.slides.add_slide(blank_layout)
 
-    # Posições — coluna central e coluna de calibração
-    # Coluna central: x_ini=3.3, w=3.4 → centro x=5.0
     Xi, Xw = 3.3, 3.4
-    Xc     = Xi + Xw / 2        # 5.0
+    Xc     = Xi + Xw / 2
 
-    # Coluna de calibração (direita): x_ini=7.4, w=2.3
     Ri, Rw = 7.4, 2.3
-    Rc     = Ri + Rw / 2        # 8.55
+    Rc     = Ri + Rw / 2
 
-    # Alturas e posições y dos boxes centrais
-    B1 = (Xi, 0.18, Xw, 0.55)  # Registros carregados
-    B2 = (Xi, 0.90, Xw, 1.00)  # Triagem LLM
-    B3 = (Xi, 2.08, Xw, 0.62)  # Resultado LLM v1.0
-    B4 = (Xi, 2.88, Xw, 0.75)  # Revisão manual
-    BD = (Xi, 3.82, Xw, 0.68)  # Diamond: Aceitar?
-    BF = (Xi, 6.40, Xw, 0.82)  # Resultado final
+    B1 = (Xi, 0.18, Xw, 0.55)
+    B2 = (Xi, 0.90, Xw, 1.00)
+    B3 = (Xi, 2.08, Xw, 0.62)
+    B4 = (Xi, 2.88, Xw, 0.75)
+    BD = (Xi, 3.82, Xw, 0.68)
+    BF = (Xi, 6.40, Xw, 0.82)
 
-    # Calibração
-    BC = (Ri, 3.82, Rw, 0.68)  # Calibração
-    BR = (Ri, 4.72, Rw, 0.62)  # Mais rodadas
-    BV = (Ri, 5.52, Rw, 0.75)  # 2ª revisão
+    BC = (Ri, 3.82, Rw, 0.68)
+    BR = (Ri, 4.72, Rw, 0.62)
+    BV = (Ri, 5.52, Rw, 0.75)
 
-    def bot(b): return (b[0]+b[2]/2, b[1]+b[3])  # centro do fundo
-    def top(b): return (b[0]+b[2]/2, b[1])        # centro do topo
-    def mid_r(b): return (b[0]+b[2], b[1]+b[3]/2) # meio da borda direita
-    def mid_l(b): return (b[0],      b[1]+b[3]/2)  # meio da borda esquerda
-
-    # ─ Desenha boxes ─────────────────────────────────
-    _add_box(s2,
-        [f"Registros carregados", f"N = {n_reg}"],
-        *B1, AZUL_LLM)
+    def bot(b): return (b[0]+b[2]/2, b[1]+b[3])
+    def top(b): return (b[0]+b[2]/2, b[1])
+    def mid_r(b): return (b[0]+b[2], b[1]+b[3]/2)
+    def mid_l(b): return (b[0],      b[1]+b[3]/2)
 
     _add_box(s2,
-        [f"Triagem LLM — modo: {modo}",
-         f"{n_rod} rodadas independentes",
-         f"κ inter-rodadas = {kf(k_inter)}",
-         f"Threshold: {thresh*100:.0f}% das rodadas"],
-        *B2, AZUL_LLM)
+        [f"Records loaded", f"N = {n_rec}"],
+        *B1, BLUE_LLM)
 
     _add_box(s2,
-        [f"Resultado LLM (v1.0)",
-         f"Incluir: {n_inc0}  |  Excluir: {n_exc0}  |  Revisar: {n_rev0}"],
-        *B3, AZUL_LLM)
+        [f"LLM Screening — mode: {mode}",
+         f"{n_rod} independent rounds",
+         f"κ inter-rounds = {kf(k_inter)}",
+         f"Threshold: {thresh*100:.0f}% of rounds"],
+        *B2, BLUE_LLM)
 
     _add_box(s2,
-        [f"Revisão manual — {n_revs} revisor(es)",
-         f"10% amostra estratificada",
-         f"κ humano-LLM = {kf(k_h)}"],
-        *B4, ROXO_REV)
+        [f"LLM Result (v1.0)",
+         f"Include: {n_inc0}  |  Exclude: {n_exc0}  |  Review: {n_rev0}"],
+        *B3, BLUE_LLM)
 
     _add_box(s2,
-        ["Aceitar resultado?"],
-        *BD, AMARELO_D, diamond=True)
+        [f"Manual Review — {n_revs} reviewer(s)",
+         f"10% stratified sample",
+         f"κ human-LLM = {kf(k_h)}"],
+        *B4, PURPLE_R)
 
-    cor_final = VERDE_OK if not calibrou else (VERDE_OK if k_h2 else CINZA)
     _add_box(s2,
-        ["Resultado final",
-         f"Incluir: {n_inc_f}  |  Excluir: {n_exc_f}  |  Revisar: {n_rev_f}"],
-        *BF, cor_final)
+        ["Accept result?"],
+        *BD, YELLOW_D, diamond=True)
 
-    # ─ Calibração (sempre desenhada; cinza se não executada) ───
-    cor_c = LARANJA if calibrou else CINZA
+    final_color = GREEN_OK if not calibrated else (GREEN_OK if k_h2 else GRAY)
     _add_box(s2,
-        [f"Calibração do prompt",
-         f"Versão {versao_calib}"],
-        *BC, cor_c)
-    _add_box(s2,
-        [f"Triagem LLM — {n_rod_c} rodadas extras",
-         f"(combinadas com v1.0)"],
-        *BR, cor_c)
-    _add_box(s2,
-        [f"2ª Revisão manual",
-         f"κ pós-calibração = {kf(k_h2)}"],
-        *BV, cor_c)
+        ["Final Result",
+         f"Include: {n_inc_f}  |  Exclude: {n_exc_f}  |  Review: {n_rev_f}"],
+        *BF, final_color)
 
-    # ─ Conectores coluna central ────────────────────
+    calib_color = ORANGE if calibrated else GRAY
+    _add_box(s2,
+        [f"Prompt Calibration",
+         f"Version {calib_ver}"],
+        *BC, calib_color)
+    _add_box(s2,
+        [f"LLM Screening — {n_rod_c} extra rounds",
+         f"(combined with v1.0)"],
+        *BR, calib_color)
+    _add_box(s2,
+        [f"2nd Manual Review",
+         f"κ post-calibration = {kf(k_h2)}"],
+        *BV, calib_color)
+
     _add_line(s2, *bot(B1), *top(B2))
     _add_line(s2, *bot(B2), *top(B3))
     _add_line(s2, *bot(B3), *top(B4))
     _add_line(s2, *bot(B4), *top(BD))
 
-    # Diamond → Final (Sim, para baixo)
-    cor_sim = VERDE_OK if not calibrou else CINZA
-    _add_line(s2, Xc, BD[1]+BD[3], Xc, BF[1], cor=cor_sim, largura_pt=2.0)
-    _add_label(s2, "✓ Sim", Xc - 0.35, BD[1]+BD[3]+0.02)
+    yes_color = GREEN_OK if not calibrated else GRAY
+    _add_line(s2, Xc, BD[1]+BD[3], Xc, BF[1], color=yes_color, width_pt=2.0)
+    _add_label(s2, "✓ Yes", Xc - 0.35, BD[1]+BD[3]+0.02)
 
-    # Diamond → Calibração (Não, para a direita)
-    cor_nao = LARANJA if calibrou else CINZA
+    no_color = ORANGE if calibrated else GRAY
     _add_line(s2, BD[0]+BD[2], BD[1]+BD[3]/2,
-              Ri, BC[1]+BC[3]/2, cor=cor_nao, largura_pt=2.0)
-    _add_label(s2, "✗ Não", BD[0]+BD[2]+0.05, BD[1]+BD[3]/2-0.15)
+              Ri, BC[1]+BC[3]/2, color=no_color, width_pt=2.0)
+    _add_label(s2, "✗ No", BD[0]+BD[2]+0.05, BD[1]+BD[3]/2-0.15)
 
-    # Coluna calibração
-    _add_line(s2, *bot(BC), *top(BR), cor=cor_c)
-    _add_line(s2, *bot(BR), *top(BV), cor=cor_c)
+    _add_line(s2, *bot(BC), *top(BR), color=calib_color)
+    _add_line(s2, *bot(BR), *top(BV), color=calib_color)
+    _add_line(s2, Rc, BV[1]+BV[3], Xc, BF[1], color=calib_color)
 
-    # 2ª revisão → Resultado final (diagonal)
-    _add_line(s2, Rc, BV[1]+BV[3], Xc, BF[1], cor=cor_c)
-
-    # ─ Nota de rodapé no slide 2 ─────────────────────
     _add_label(s2,
-        f"Gerado por Screening Tool v4  |  {data_exec}  |  "
-        f"Modelo: {MODELO_LLM}",
-        0.2, 7.25, 9.6, 0.2, cor=CINZA)
+        f"Generated by Screening Tool v4  |  {exec_date}  |  "
+        f"Model: {LLM_MODEL}",
+        0.2, 7.25, 9.6, 0.2, color=GRAY)
 
-    # ─ Salvar ─────────────────────────────────────────
-    ts_str    = datetime.now().strftime("%Y%m%d_%H%M%S")
-    nome_ppt  = f"fluxograma_triagem_{modo}_{ts_str}.pptx"
-    caminho_ppt = str(Path(pasta_saida) / nome_ppt)
-    prs.save(caminho_ppt)
-    log(f"PPT gerado: {caminho_ppt}")
-    return caminho_ppt
+    ts_str      = datetime.now().strftime("%Y%m%d_%H%M%S")
+    ppt_name    = f"flowchart_screening_{mode}_{ts_str}.pptx"
+    ppt_path    = str(Path(output_folder) / ppt_name)
+    prs.save(ppt_path)
+    log(f"PPT generated: {ppt_path}")
+    return ppt_path
 
 
 # ============================================================
-# GRAVAÇÃO DOS RESULTADOS
+# SAVING RESULTS
 # ============================================================
 
-def gravar_resultado_planilha(caminho_entrada, df_resultado, aba,
-                               caminho_saida=None):
+def save_result_spreadsheet(input_path, df_result, sheet,
+                             output_path=None):
     """
-    Salva df_resultado (que já contém todas as colunas de resultado e _freq).
-    Se caminho_saida não fornecido, cria arquivo com sufixo '_resultado'.
+    Saves df_result (which already contains all result and _freq columns).
+    If output_path is not provided, creates a file with '_result' suffix.
     """
-    if caminho_saida is None:
-        p = Path(caminho_entrada)
-        caminho_saida = str(p.parent / f"{p.stem}_resultado{p.suffix}")
-    with pd.ExcelWriter(caminho_saida, engine="openpyxl") as writer:
-        df_resultado.to_excel(writer, sheet_name=aba, index=False)
-    log(f"Resultado gravado em: {caminho_saida}")
-    colunas_novas = [c for c in df_resultado.columns
-                     if c.startswith("LLM_")]
-    log(f"Colunas de resultado: {', '.join(colunas_novas)}")
-    return caminho_saida
+    if output_path is None:
+        p = Path(input_path)
+        output_path = str(p.parent / f"{p.stem}_result{p.suffix}")
+    with pd.ExcelWriter(output_path, engine="openpyxl") as writer:
+        df_result.to_excel(writer, sheet_name=sheet, index=False)
+    log(f"Result saved to: {output_path}")
+    new_cols = [c for c in df_result.columns if c.startswith("LLM_")]
+    log(f"Result columns: {', '.join(new_cols)}")
+    return output_path
 
-def gravar_log_metadados(prompt_sistema, versao_prompt, modo,
-                          n_rodadas, stats, kappas_obs_llm,
-                          kappas_inter_obs, kappa_consenso,
-                          threshold_kappa, passou_threshold,
-                          registros, indices_amostra,
-                          lista_decisoes_obs, decisoes_llm,
-                          kappas_rodadas_llm=None,
-                          n_revisores=1, threshold_maioria=0.5):
-    arquivo = LOG_ARQUIVO
+def save_log_metadata(system_prompt, prompt_version, mode,
+                       n_rounds, stats, kappas_reviewer_llm,
+                       kappas_inter_reviewer, consensus_kappa,
+                       threshold_kappa, passed_threshold,
+                       records, sample_indices,
+                       reviewer_decisions_list, llm_decisions,
+                       round_kappas_llm=None,
+                       n_reviewers=1, majority_threshold=0.5):
+    file = LOG_FILE
 
-    subsecao("Metadados metodológicos (para seção Methods)")
-    log(f"Modelo LLM: {MODELO_LLM}")
-    log(f"Temperatura: {TEMPERATURA}")
-    log(f"Modo de triagem: {modo}")
-    log(f"Versão do prompt: {versao_prompt}")
-    log(f"Hash do prompt: {hashlib.sha256(prompt_sistema.encode()).hexdigest()[:16]}")
-    log(f"Número de rodadas LLM: {n_rodadas}")
-    log(f"Threshold de maioria: {threshold_maioria*100:.0f}%")
-    log(f"Número de revisores humanos: {n_revisores}")
-    log(f"Kappa médio entre rodadas LLM: {stats['kappa_medio']:.4f}")
-    log(f"Threshold de kappa (referência): {threshold_kappa}")
-    log(f"Resultado aceito: {'SIM' if passou_threshold else 'NÃO'}")
-    log(f"Proporção de validação humana: {PROPORCAO_VALIDACAO*100:.0f}%")
-    log(f"Semente aleatória: {SEMENTE_ALEATORIA}")
+    subsection("Methodological Metadata (for Methods section)")
+    log(f"LLM model: {LLM_MODEL}")
+    log(f"Temperature: {TEMPERATURE}")
+    log(f"Screening mode: {mode}")
+    log(f"Prompt version: {prompt_version}")
+    log(f"Prompt hash: {hashlib.sha256(system_prompt.encode()).hexdigest()[:16]}")
+    log(f"Number of LLM rounds: {n_rounds}")
+    log(f"Majority threshold: {majority_threshold*100:.0f}%")
+    log(f"Number of human reviewers: {n_reviewers}")
+    log(f"Mean kappa between LLM rounds: {stats['mean_kappa']:.4f}")
+    log(f"Kappa threshold (reference): {threshold_kappa}")
+    log(f"Result accepted: {'YES' if passed_threshold else 'NO'}")
+    log(f"Human validation proportion: {VALIDATION_PROPORTION*100:.0f}%")
+    log(f"Random seed: {RANDOM_SEED}")
 
-    with open(arquivo, "a", encoding="utf-8") as f:
-        f.write("\n[KAPPAS_INTER_RODADAS_LLM]\n")
-        for par, k in stats["kappas"].items():
-            f.write(f"  {par}: {k:.4f}\n")
-        f.write(f"  Kappa médio: {stats['kappa_medio']:.4f}\n")
+    with open(file, "a", encoding="utf-8") as f:
+        f.write("\n[KAPPAS_INTER_ROUNDS_LLM]\n")
+        for pair, k in stats["kappas"].items():
+            f.write(f"  {pair}: {k:.4f}\n")
+        f.write(f"  Mean kappa: {stats['mean_kappa']:.4f}\n")
 
-        f.write("\n[KAPPAS_HUMANO_LLM]\n")
-        for i, k in enumerate(kappas_obs_llm, 1):
-            f.write(f"  Revisor {i} vs LLM: {k:.4f} ({interpretar_kappa(k)})\n")
-        if n_revisores > 1:
-            f.write(f"  Kappa consenso vs LLM: {kappa_consenso:.4f} "
-                    f"({interpretar_kappa(kappa_consenso)})\n")
+        f.write("\n[KAPPAS_HUMAN_LLM]\n")
+        for i, k in enumerate(kappas_reviewer_llm, 1):
+            f.write(f"  Reviewer {i} vs LLM: {k:.4f} ({interpret_kappa(k)})\n")
+        if n_reviewers > 1:
+            f.write(f"  Consensus kappa vs LLM: {consensus_kappa:.4f} "
+                    f"({interpret_kappa(consensus_kappa)})\n")
 
-        if n_revisores > 1:
-            f.write("\n[KAPPAS_INTER_REVISORES]\n")
-            for (i, j), k in kappas_inter_obs.items():
-                f.write(f"  Revisor {i} vs Revisor {j}: {k:.4f} "
-                        f"({interpretar_kappa(k)})\n")
+        if n_reviewers > 1:
+            f.write("\n[KAPPAS_INTER_REVIEWERS]\n")
+            for (i, j), k in kappas_inter_reviewer.items():
+                f.write(f"  Reviewer {i} vs Reviewer {j}: {k:.4f} "
+                        f"({interpret_kappa(k)})\n")
 
-        for rev_num, dec_obs in enumerate(lista_decisoes_obs, 1):
-            lista_h = [dec_obs[i] for i in indices_amostra if i in dec_obs]
-            lista_l = [decisoes_llm[i] for i in indices_amostra if i in dec_obs]
-            if lista_h:
-                mc   = calcular_matriz_confusao(lista_h, lista_l)
+        for rev_num, dec_obs in enumerate(reviewer_decisions_list, 1):
+            human_list = [dec_obs[i] for i in sample_indices if i in dec_obs]
+            llm_list   = [llm_decisions[i] for i in sample_indices if i in dec_obs]
+            if human_list:
+                mc   = calculate_confusion_matrix(human_list, llm_list)
                 prec = mc["TP"] / max(1, mc["TP"] + mc["FP"])
                 rec  = mc["TP"] / max(1, mc["TP"] + mc["FN"])
                 f1   = 2 * prec * rec / max(1e-9, prec + rec)
-                f.write(f"\n[MATRIZ_CONFUSAO] Revisor {rev_num} vs LLM\n")
-                f.write(f"             LLM=incluir  LLM=excluir\n")
-                f.write(f"  H=incluir  TP={mc['TP']:6d}     FP={mc['FP']:6d}\n")
-                f.write(f"  H=excluir  FN={mc['FN']:6d}     TN={mc['TN']:6d}\n")
-                f.write(f"  Precisão: {prec:.3f} | Recall: {rec:.3f} | F1: {f1:.3f}\n")
+                f.write(f"\n[CONFUSION_MATRIX] Reviewer {rev_num} vs LLM\n")
+                f.write(f"             LLM=include  LLM=exclude\n")
+                f.write(f"  H=include  TP={mc['TP']:6d}     FP={mc['FP']:6d}\n")
+                f.write(f"  H=exclude  FN={mc['FN']:6d}     TN={mc['TN']:6d}\n")
+                f.write(f"  Precision: {prec:.3f} | Recall: {rec:.3f} | F1: {f1:.3f}\n")
 
-        f.write("\n[RAW_DECISOES_CSV]\n")
+        f.write("\n[RAW_DECISIONS_CSV]\n")
         writer_buf = io.StringIO()
-        cabecalho  = (["idx", "pmid", "titulo", "decisao_llm"] +
-                      [f"revisor_{i+1}" for i in range(n_revisores)])
+        header     = (["idx", "pmid", "title", "llm_decision"] +
+                      [f"reviewer_{i+1}" for i in range(n_reviewers)])
         cw = csv.writer(writer_buf, quoting=csv.QUOTE_MINIMAL)
-        cw.writerow(cabecalho)
-        for idx in sorted(indices_amostra):
-            pmid   = registros[idx].get("pmid", "")   if idx < len(registros) else ""
-            titulo = registros[idx].get("titulo", "")  if idx < len(registros) else ""
-            d_llm  = decisoes_llm[idx] if idx < len(decisoes_llm) else ""
-            linha_csv = [idx, pmid, titulo, d_llm]
-            for dec_obs in lista_decisoes_obs:
-                linha_csv.append(dec_obs.get(idx, "pulado"))
-            cw.writerow(linha_csv)
+        cw.writerow(header)
+        for idx in sorted(sample_indices):
+            pmid    = records[idx].get("pmid", "")   if idx < len(records) else ""
+            title   = records[idx].get("title", "")  if idx < len(records) else ""
+            d_llm   = llm_decisions[idx] if idx < len(llm_decisions) else ""
+            csv_row = [idx, pmid, title, d_llm]
+            for dec_obs in reviewer_decisions_list:
+                csv_row.append(dec_obs.get(idx, "skipped"))
+            cw.writerow(csv_row)
         f.write(writer_buf.getvalue())
 
 
 # ============================================================
-# FUNÇÃO PRINCIPAL — ORQUESTRAÇÃO DO FLUXO
+# MAIN FUNCTION — FLOW ORCHESTRATION
 # ============================================================
 
 def main():
-    # LOG DESDE O INÍCIO
-    ts_inicio = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    with open(LOG_ARQUIVO, "a", encoding="utf-8") as f:
+    # LOG FROM THE START
+    ts_start = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    with open(LOG_FILE, "a", encoding="utf-8") as f:
         f.write(f"\n{'='*72}\n")
-        f.write(f"NOVA SESSÃO INICIADA: {ts_inicio}\n")
-        f.write(f"Versão: LLM_Assist_V_4\n")
+        f.write(f"NEW SESSION STARTED: {ts_start}\n")
+        f.write(f"Version: LLM_Assist_V_4\n")
         f.write(f"{'='*72}\n")
 
-    titulo_secao("SCREENING TOOL v4 — TRIAGEM ITERATIVA ASSISTIDA POR IA")
-    print(wrap("Triagem de literatura para scoping reviews com calibração "
-               "iterativa humano-IA."))
-    print(wrap(f"Log sendo gravado em: {LOG_ARQUIVO}"))
+    section_title("SCREENING TOOL v4 — AI-ASSISTED ITERATIVE SCREENING")
+    print(wrap("Literature screening for scoping reviews with iterative "
+               "human-AI calibration."))
+    print(wrap(f"Log being saved to: {LOG_FILE}"))
 
-    # ── API ─────────────────────────────────────────────────────
+    # ── API ──────────────────────────────────────────────────────
     api_key = os.environ.get("ANTHROPIC_API_KEY")
     if not api_key:
-        print(wrap("ERRO: ANTHROPIC_API_KEY não encontrada."))
-        print(wrap("Configure com: export ANTHROPIC_API_KEY='sua-chave'"))
+        print(wrap("ERROR: ANTHROPIC_API_KEY not found."))
+        print(wrap("Configure with: export ANTHROPIC_API_KEY='your-key'"))
         sys.exit(1)
-    cliente = Anthropic(api_key=api_key)
-    log("Cliente Anthropic inicializado.")
+    client = Anthropic(api_key=api_key)
+    log("Anthropic client initialized.")
 
-    # ── Variáveis de estado ─────────────────────────────────────
-    modo = fonte_abstract = df = aba = caminho = None
-    col_titulo = col_abstract = pasta_pdf = col_pmid = None
-    criterios_inclusao = criterios_exclusao = None
-    threshold_maioria = THRESHOLD_MAIORIA
+    # ── State variables ─────────────────────────────────────────
+    mode = abstract_source = df = sheet = path = None
+    col_title = col_abstract = pdf_folder = col_pmid = None
+    inclusion_criteria = exclusion_criteria = None
+    majority_threshold = MAJORITY_THRESHOLD
 
-    # ── LOOP DE CONFIGURAÇÃO ────────────────────────────────────
-    reiniciar = True
-    while reiniciar:
-        reiniciar = False
+    # ── CONFIGURATION LOOP ──────────────────────────────────────
+    needs_pdf: bool = False
+    restart = True
+    while restart:
+        restart = False
 
-        # ── 1. Modo de triagem ──────────────────────────────────
-        subsecao("1. Modo de triagem")
+        # ── 1. Screening mode ───────────────────────────────────
+        subsection("1. Screening Mode")
         print()
-        print("  [t] Título   — usa apenas o título de cada artigo")
-        print("  [a] Abstract — usa título + abstract")
-        print("  [p] PDF      — usa título + texto completo de PDFs")
+        print("  [t] Title        — uses only the title of each article")
+        print("  [a] Abstract     — uses only the abstract of each article")
+        print("  [f] Full Article — uses the full text of each article (PDFs)")
         print()
-        modo_opcao = perguntar("Modo de triagem", opcoes=["t", "a", "p"])
-        modo_map   = {"t": "titulo", "a": "abstract", "p": "pdf"}
-        modo       = modo_map[modo_opcao]
-        n_rodadas  = N_RODADAS_TITULO if modo == "titulo" else N_RODADAS_ABSTRACT
-        log(f"Modo: {modo} | Rodadas iniciais: {n_rodadas}")
+        mode_option = ask("Screening mode", options=["t", "a", "f"])
+        mode_map    = {"t": "title", "a": "abstract", "f": "full_article"}
+        mode        = mode_map[mode_option]
+        n_rounds    = N_ROUNDS_TITLE if mode == "title" else N_ROUNDS_ABSTRACT
+        log(f"Mode: {mode} | Initial rounds: {n_rounds}")
 
-        # ── 1b. Threshold de maioria ────────────────────────────
-        subsecao("1b. Threshold de decisão por maioria")
-        threshold_maioria = pedir_threshold()
-        log(f"Threshold de maioria: {threshold_maioria*100:.0f}%")
+        # ── 1b. Majority threshold ──────────────────────────────
+        subsection("1b. Majority Decision Threshold")
+        majority_threshold = get_threshold()
+        log(f"Majority threshold: {majority_threshold*100:.0f}%")
 
-        # ── 2. Fonte do abstract (se modo=abstract) ─────────────
-        fonte_abstract = "coluna"
-        if modo == "abstract":
+        # ── 2. Abstract source (if mode=abstract) ───────────────
+        abstract_source = "column"
+        if mode == "abstract":
             print()
-            print("  Fonte do abstract:")
-            print("    [c] Coluna da planilha")
-            print(f"    [p] Pasta de PDFs (primeiros {ABSTRACT_PDF_MAX_CHARS} chars)")
-            resp_fonte = perguntar_com_voltar("Fonte do abstract", opcoes=["c", "p"])
-            if resp_fonte == "v":
-                reiniciar = True
+            print("  Abstract source:")
+            print("    [c] Spreadsheet column")
+            print(f"    [p] PDF folder (first {ABSTRACT_PDF_MAX_CHARS} chars)")
+            resp_source = ask_with_back("Abstract source", options=["c", "p"])
+            if resp_source == "v":
+                restart = True
                 continue
-            fonte_abstract = "coluna" if resp_fonte == "c" else "pdf"
-            log(f"Fonte do abstract: {fonte_abstract}")
+            abstract_source = "column" if resp_source == "c" else "pdf"
+            log(f"Abstract source: {abstract_source}")
 
-        # ── 3. Verificar pypdf ─────────────────────────────────
-        precisa_pdf = (modo == "pdf") or (modo == "abstract" and fonte_abstract == "pdf")
-        if precisa_pdf and not PDF_DISPONIVEL:
-            print(wrap("ERRO: pypdf não instalado. Execute: pip install pypdf"))
+        # ── 3. Check pypdf ─────────────────────────────────────
+        needs_pdf = (mode == "full_article") or (mode == "abstract" and abstract_source == "pdf")
+        if needs_pdf and not PDF_AVAILABLE:
+            print(wrap("ERROR: pypdf not installed. Run: pip install pypdf"))
             sys.exit(1)
 
-        # ── 4. Carregar dados ───────────────────────────────────
-        subsecao("2. Carregamento dos dados")
-        pasta_pdf = None
+        # ── 4. Load data ────────────────────────────────────────
+        subsection("2. Data Loading")
+        pdf_folder = None
 
-        if precisa_pdf:
+        if needs_pdf:
             while True:
-                resp_pasta = perguntar_com_voltar("Caminho da pasta com os PDFs")
-                if resp_pasta == "v":
-                    reiniciar = True
+                resp_folder = ask_with_back("Path to the PDF folder")
+                if resp_folder == "v":
+                    restart = True
                     break
-                if Path(resp_pasta).is_dir():
-                    pasta_pdf = resp_pasta
-                    log(f"Pasta de PDFs: {pasta_pdf}")
-                    print(wrap("✓ Pasta encontrada."))
+                if Path(resp_folder).is_dir():
+                    pdf_folder = resp_folder
+                    log(f"PDF folder: {pdf_folder}")
+                    print(wrap("✓ Folder found."))
                     break
-                print(wrap(f"  Pasta não encontrada: {resp_pasta}"))
-            if reiniciar:
+                print(wrap(f"  Folder not found: {resp_folder}"))
+            if restart:
                 continue
 
-        df = aba = caminho = None
-        if modo == "titulo" or (modo == "abstract" and fonte_abstract == "coluna"):
+        df = sheet = path = None
+        if mode == "title" or (mode == "abstract" and abstract_source == "column"):
             while True:
-                resp_camp = perguntar_com_voltar("Caminho da planilha Excel")
-                if resp_camp == "v":
-                    reiniciar = True
+                resp_path = ask_with_back("Path to the Excel spreadsheet")
+                if resp_path == "v":
+                    restart = True
                     break
                 try:
-                    df, aba = carregar_planilha(resp_camp)
-                    caminho = resp_camp
-                    log(f"Planilha: {caminho} | Aba: {aba} | {len(df)} registros")
-                    print(wrap(f"✓ {len(df)} registros carregados da aba '{aba}'"))
+                    df, sheet = load_spreadsheet(resp_path)
+                    path = resp_path
+                    log(f"Spreadsheet: {path} | Sheet: {sheet} | {len(df)} records")
+                    print(wrap(f"✓ {len(df)} records loaded from sheet '{sheet}'"))
                     break
                 except FileNotFoundError as e:
-                    print(wrap(f"  Erro: {e}"))
+                    print(wrap(f"  Error: {e}"))
                 except Exception as e:
-                    print(wrap(f"  Erro ao ler planilha: {e}"))
-            if reiniciar:
+                    print(wrap(f"  Error reading spreadsheet: {e}"))
+            if restart:
                 continue
         else:
-            resp_usa = perguntar(
-                "Usar planilha para metadados adicionais (PMID, título)?",
-                opcoes=["s", "n"]
+            resp_use = ask(
+                "Use spreadsheet for additional metadata (PMID, title)?",
+                options=["y", "n"]
             )
-            if resp_usa == "s":
+            if resp_use == "y":
                 while True:
-                    resp_camp = perguntar_com_voltar("Caminho da planilha Excel")
-                    if resp_camp == "v":
+                    resp_path = ask_with_back("Path to the Excel spreadsheet")
+                    if resp_path == "v":
                         break
                     try:
-                        df, aba = carregar_planilha(resp_camp)
-                        caminho = resp_camp
-                        log(f"Planilha: {caminho} | {len(df)} registros")
-                        print(wrap(f"✓ {len(df)} registros carregados"))
+                        df, sheet = load_spreadsheet(resp_path)
+                        path = resp_path
+                        log(f"Spreadsheet: {path} | {len(df)} records")
+                        print(wrap(f"✓ {len(df)} records loaded"))
                         break
                     except FileNotFoundError as e:
-                        print(wrap(f"  Erro: {e}"))
+                        print(wrap(f"  Error: {e}"))
                     except Exception as e:
-                        print(wrap(f"  Erro ao ler planilha: {e}"))
+                        print(wrap(f"  Error reading spreadsheet: {e}"))
 
-        # ── 5. Selecionar colunas (se há planilha) ──────────────
-        col_titulo = col_abstract = col_pmid = None
+        # ── 5. Select columns (if spreadsheet available) ────────
+        col_title = col_abstract = col_pmid = None
         if df is not None:
             col_pmid = next((c for c in df.columns if "pmid" in c.lower()), None)
-            print(wrap("Selecione a coluna que contém os TÍTULOS:"))
+            print(wrap("Select the column containing the TITLES:"))
             while True:
-                col_titulo = selecionar_coluna(df, "Coluna de TÍTULO")
-                if col_titulo is None:
-                    reiniciar = True
+                col_title = select_column(df, "TITLE column")
+                if col_title is None:
+                    restart = True
                     break
                 break
-            if reiniciar:
+            if restart:
                 continue
-            if modo == "abstract" and fonte_abstract == "coluna":
-                print(wrap("Selecione a coluna que contém os ABSTRACTS:"))
+            if mode == "abstract" and abstract_source == "column":
+                print(wrap("Select the column containing the ABSTRACTS:"))
                 while True:
-                    col_abstract = selecionar_coluna(df, "Coluna de ABSTRACT")
+                    col_abstract = select_column(df, "ABSTRACT column")
                     if col_abstract is None:
-                        reiniciar = True
+                        restart = True
                         break
                     break
-                if reiniciar:
+                if restart:
                     continue
 
-        # ── 6. Critérios de elegibilidade ───────────────────────
-        subsecao("3. Critérios de elegibilidade")
-        print(wrap("Você pode colar diretamente do seu protocolo de revisão."))
-        criterios_inclusao = perguntar_multilinhas(
-            "CRITÉRIOS DE INCLUSÃO (o que deve ser incluído?):")
-        criterios_exclusao = perguntar_multilinhas(
-            "CRITÉRIOS DE EXCLUSÃO (o que deve ser excluído?):")
+        # ── 6. Eligibility criteria ─────────────────────────────
+        subsection("3. Eligibility Criteria")
+        print(wrap("You can paste directly from your review protocol."))
+        inclusion_criteria = ask_multiline(
+            "INCLUSION CRITERIA (what should be included?):")
+        exclusion_criteria = ask_multiline(
+            "EXCLUSION CRITERIA (what should be excluded?):")
 
-        # ── 7. Confirmação ─────────────────────────────────────
-        subsecao("4. Confirmação")
+        # ── 7. Confirmation ────────────────────────────────────
+        subsection("4. Confirmation")
         print()
-        print(f"  Modo             : {modo}")
-        if modo == "abstract":
-            print(f"  Fonte abstract   : {fonte_abstract}")
-        if caminho:
-            print(f"  Planilha         : {caminho}")
-        if col_titulo:
-            print(f"  Col. título      : {col_titulo}")
+        print(f"  Mode              : {mode}")
+        if mode == "abstract":
+            print(f"  Abstract source   : {abstract_source}")
+        if path:
+            print(f"  Spreadsheet       : {path}")
+        if col_title:
+            print(f"  Title column      : {col_title}")
         if col_abstract:
-            print(f"  Col. abstract    : {col_abstract}")
-        if pasta_pdf:
-            print(f"  Pasta PDFs       : {pasta_pdf}")
+            print(f"  Abstract column   : {col_abstract}")
+        if pdf_folder:
+            print(f"  PDF folder        : {pdf_folder}")
         if df is not None:
-            print(f"  Registros        : {len(df)}")
-        print(f"  Rodadas LLM      : {n_rodadas}")
-        print(f"  Threshold maioria: {threshold_maioria*100:.0f}%")
-        print(f"  Revisores        : {N_REVISORES}")
+            print(f"  Records           : {len(df)}")
+        print(f"  LLM rounds        : {n_rounds}")
+        print(f"  Majority threshold: {majority_threshold*100:.0f}%")
+        print(f"  Reviewers         : {N_REVIEWERS}")
         print()
-        print("  Critérios de inclusão (primeiras linhas):")
-        for ln in criterios_inclusao.splitlines()[:3]:
+        print("  Inclusion criteria (first lines):")
+        for ln in inclusion_criteria.splitlines()[:3]:
             print(f"    {ln}")
-        print("  Critérios de exclusão (primeiras linhas):")
-        for ln in criterios_exclusao.splitlines()[:3]:
+        print("  Exclusion criteria (first lines):")
+        for ln in exclusion_criteria.splitlines()[:3]:
             print(f"    {ln}")
         print()
-        confirmar = perguntar("Confirmar e iniciar?", opcoes=["s", "v"])
-        if confirmar == "v":
-            reiniciar = True
+        confirm = ask("Confirm and start?", options=["y", "v"])
+        if confirm == "v":
+            restart = True
             continue
 
-    # ── Preparar registros ──────────────────────────────────────
-    log("Preparando registros para triagem...")
-    if precisa_pdf:
+    # ── Prepare records ─────────────────────────────────────────
+    log("Preparing records for screening...")
+    if needs_pdf:
         max_c = ABSTRACT_PDF_MAX_CHARS if (
-            modo == "abstract" and fonte_abstract == "pdf") else 8000
-        registros = construir_registros_de_pasta_pdf(
-            pasta_pdf, df, col_titulo, col_pmid, max_chars=max_c)
+            mode == "abstract" and abstract_source == "pdf") else 8000
+        records = build_records_from_pdf_folder(
+            pdf_folder, df, col_title, col_pmid, max_chars=max_c)
     else:
-        registros = []
+        records = []
+        assert df is not None
         for idx, row in df.iterrows():
-            titulo  = str(row.get(col_titulo, "")).strip()
-            conteudo = ""
-            if modo == "abstract":
-                conteudo = str(row.get(col_abstract, "")).strip()
-                if conteudo in ("", "nan", "NaN"):
-                    conteudo = "(abstract não disponível)"
+            title   = str(row.get(col_title, "")).strip()
+            content = ""
+            if mode == "abstract":
+                content = str(row.get(col_abstract, "")).strip()
+                if content in ("", "nan", "NaN"):
+                    content = "(abstract not available)"
             pmid = str(row.get(col_pmid, idx)) if col_pmid else str(idx)
-            registros.append({"titulo": titulo, "conteudo": conteudo, "pmid": pmid})
-    log(f"Registros preparados: {len(registros)}")
+            records.append({"title": title, "content": content, "pmid": pmid})
+    log(f"Records prepared: {len(records)}")
 
-    # ── Prompt inicial ─────────────────────────────────────────
-    versao_atual = VERSAO_PROMPT
-    prompt_atual = construir_prompt_sistema(
-        criterios_inclusao, criterios_exclusao, modo, versao_atual)
-    log(f"Hash do prompt inicial: {hashlib.sha256(prompt_atual.encode()).hexdigest()[:12]}")
+    # ── Initial prompt ──────────────────────────────────────────
+    current_version = PROMPT_VERSION
+    current_prompt  = build_system_prompt(
+        inclusion_criteria, exclusion_criteria, mode, current_version)
+    log(f"Initial prompt hash: {hashlib.sha256(current_prompt.encode()).hexdigest()[:12]}")
 
-    # ── DataFrame de resultado (construído progressivamente) ────
-    df_resultado = df.copy() if df is not None else pd.DataFrame(
-        [{"pmid": r["pmid"], "titulo": r["titulo"]} for r in registros]
+    # ── Result DataFrame (built progressively) ──────────────────
+    df_result = df.copy() if df is not None else pd.DataFrame(
+        [{"pmid": r["pmid"], "title": r["title"]} for r in records]
     )
 
-    # ── Resumo para PPT (preenchido ao longo da execução) ───────
-    resumo_ppt = {
-        "data":             ts_inicio,
-        "modo":             modo,
-        "n_registros":      len(registros),
-        "threshold_maioria": threshold_maioria,
-        "n_rodadas_inicial": n_rodadas,
-        "n_revisores":      N_REVISORES,
-        "calibrou":         False,
+    # ── PPT summary (filled throughout execution) ────────────────
+    ppt_summary = {
+        "date":               ts_start,
+        "mode":               mode,
+        "n_records":          len(records),
+        "majority_threshold": majority_threshold,
+        "n_rounds_initial":   n_rounds,
+        "n_reviewers":        N_REVIEWERS,
+        "calibrated":         False,
     }
 
     # ────────────────────────────────────────────────────────────
-    # PASSO 5: Triagem LLM — rodada inicial
+    # STEP 5: LLM Screening — initial round
     # ────────────────────────────────────────────────────────────
-    subsecao(f"5. Triagem LLM — {n_rodadas} rodadas (modo: {modo})")
-    print(wrap(f"O LLM analisará {len(registros)} registros em {n_rodadas} "
-               "rodadas independentes."))
-    input("\n  Pressione ENTER para iniciar a triagem...")
+    subsection(f"5. LLM Screening — {n_rounds} rounds (mode: {mode})")
+    print(wrap(f"The LLM will analyze {len(records)} records in {n_rounds} "
+               "independent rounds."))
+    input("\n  Press ENTER to start screening...")
 
-    matriz_d, matriz_c, matriz_j = rodar_triagem_lote(
-        cliente, prompt_atual, registros, n_rodadas, modo)
+    matrix_d, matrix_c, matrix_j = run_batch_screening(
+        client, current_prompt, records, n_rounds, mode)
 
-    stats = calcular_estatisticas_rodadas(matriz_d, n_rodadas, threshold_maioria)
-    imprimir_estatisticas(stats, n_rodadas, threshold_maioria)
-    decisoes_atuais = stats["decisoes_finais"]
+    stats = calculate_round_stats(matrix_d, n_rounds, majority_threshold)
+    print_statistics(stats, n_rounds, majority_threshold)
+    current_decisions = stats["final_decisions"]
 
-    # Adiciona colunas v1.0 e v1.0_freq ao df_resultado
-    nome_v = f"LLM_{modo}_v{versao_atual}"
-    df_resultado = adicionar_colunas_resultado(df_resultado, stats, len(registros), nome_v)
-    log(f"Colunas adicionadas ao resultado: {nome_v}, {nome_v}_freq")
+    # Add v1.0 and v1.0_freq columns to df_result
+    version_name = f"LLM_{mode}_v{current_version}"
+    df_result = add_result_columns(df_result, stats, len(records), version_name)
+    log(f"Columns added to result: {version_name}, {version_name}_freq")
 
-    # Atualiza resumo PPT
-    resumo_ppt.update({
-        "kappa_inter_rodadas": stats["kappa_medio"],
-        "n_inc_inicial": decisoes_atuais.count("incluir"),
-        "n_exc_inicial": decisoes_atuais.count("excluir"),
-        "n_rev_inicial": decisoes_atuais.count("revisar"),
+    # Update PPT summary
+    ppt_summary.update({
+        "kappa_inter_rounds": stats["mean_kappa"],
+        "n_inc_initial": current_decisions.count("include"),
+        "n_exc_initial": current_decisions.count("exclude"),
+        "n_rev_initial": current_decisions.count("review"),
     })
 
     # ────────────────────────────────────────────────────────────
-    # PASSO 6: Revisão manual — Amostra 1
+    # STEP 6: Manual review — Sample 1
     # ────────────────────────────────────────────────────────────
-    subsecao("6. Revisão manual — Amostra 1 (10%)")
-    indices_amostra_1 = selecionar_amostra_estratificada(
-        decisoes_atuais, PROPORCAO_VALIDACAO, SEMENTE_ALEATORIA)
-    log(f"Amostra 1 selecionada: {len(indices_amostra_1)} artigos")
+    subsection("6. Manual Review — Sample 1 (10%)")
+    sample_indices_1 = select_stratified_sample(
+        current_decisions, VALIDATION_PROPORTION, RANDOM_SEED)
+    log(f"Sample 1 selected: {len(sample_indices_1)} articles")
 
-    lista_dec_1, kappas_llm_1, kappas_inter_1, kappa_consenso_1 = \
-        revisao_multiplos_revisores(
-            indices_amostra_1, registros, decisoes_atuais, modo, N_REVISORES)
+    rev_decisions_1, kappas_llm_1, kappas_inter_1, consensus_kappa_1 = \
+        multi_reviewer_review(
+            sample_indices_1, records, current_decisions, mode, N_REVIEWERS)
 
-    imprimir_resultados_revisores(kappas_llm_1, kappas_inter_1, N_REVISORES)
-    kappa_display_1     = kappa_consenso_1 if N_REVISORES > 1 else kappas_llm_1[0]
-    decisoes_humanas_1  = lista_dec_1[0]
+    print_reviewer_results(kappas_llm_1, kappas_inter_1, N_REVIEWERS)
+    kappa_display_1    = consensus_kappa_1 if N_REVIEWERS > 1 else kappas_llm_1[0]
+    human_decisions_1  = rev_decisions_1[0]
 
-    resumo_ppt["kappa_consenso"] = kappa_display_1
+    ppt_summary["consensus_kappa"] = kappa_display_1
 
     # ────────────────────────────────────────────────────────────
-    # PASSO 7: Usuário decide sobre calibração
+    # STEP 7: User decides on calibration
     # ────────────────────────────────────────────────────────────
-    subsecao("7. Avaliação do kappa e decisão de calibração")
+    subsection("7. Kappa Evaluation and Calibration Decision")
     print()
-    print(wrap(f"Kappa atual: {kappa_display_1:.4f} "
-               f"({interpretar_kappa(kappa_display_1)})"))
-    print(wrap(f"Threshold de referência: {THRESHOLD_KAPPA} "
-               f"(Landis & Koch, 1977 — 'substancial')"))
+    print(wrap(f"Current kappa: {kappa_display_1:.4f} "
+               f"({interpret_kappa(kappa_display_1)})"))
+    print(wrap(f"Reference threshold: {THRESHOLD_KAPPA} "
+               f"(Landis & Koch, 1977 — 'substantial')"))
     print()
-    aceitar_1          = perguntar(
-        "Aceitar este resultado e prosseguir sem calibração?", opcoes=["s", "n"])
-    passou_threshold_1 = (aceitar_1 == "s")
-    log(f"Kappa amostra 1: {kappa_display_1:.4f} | Aceito: {passou_threshold_1}")
+    accept_1           = ask(
+        "Accept this result and proceed without calibration?", options=["y", "n"])
+    passed_threshold_1 = (accept_1 == "y")
+    log(f"Kappa sample 1: {kappa_display_1:.4f} | Accepted: {passed_threshold_1}")
 
-    # Defaults para o caminho sem calibração
-    kappa_final        = kappa_display_1
-    kappas_llm_final   = kappas_llm_1
-    kappas_inter_final = kappas_inter_1
-    indices_amostra_final = indices_amostra_1
-    lista_dec_final    = lista_dec_1
-    rodadas_total      = n_rodadas
-    passou_threshold_final = passou_threshold_1
+    # Defaults for the path without calibration
+    final_kappa           = kappa_display_1
+    final_kappas_llm      = kappas_llm_1
+    final_kappas_inter    = kappas_inter_1
+    final_sample_indices  = sample_indices_1
+    final_rev_decisions   = rev_decisions_1
+    total_rounds          = n_rounds
+    passed_threshold_final = passed_threshold_1
 
-    if not passou_threshold_1:
-        # ── Calibração ───────────────────────────────────────────
-        subsecao("8. Calibração do prompt")
-        log(f"Usuário solicitou calibração. Kappa: {kappa_display_1:.4f}")
-        resumo_ppt["calibrou"] = True
+    if not passed_threshold_1:
+        # ── Calibration ──────────────────────────────────────────
+        subsection("8. Prompt Calibration")
+        log(f"User requested calibration. Kappa: {kappa_display_1:.4f}")
+        ppt_summary["calibrated"] = True
 
-        discordancias = [
-            {"titulo": registros[i]["titulo"],
-             "humano": decisoes_humanas_1.get(i, "não revisado"),
-             "llm":    decisoes_atuais[i]}
-            for i in indices_amostra_1
-            if i in decisoes_humanas_1 and decisoes_humanas_1[i] != decisoes_atuais[i]
+        discordances = [
+            {"title": records[i]["title"],
+             "human": human_decisions_1.get(i, "not reviewed"),
+             "llm":   current_decisions[i]}
+            for i in sample_indices_1
+            if i in human_decisions_1 and human_decisions_1[i] != current_decisions[i]
         ]
-        prompt_atual, criterios_inclusao, criterios_exclusao, versao_atual = \
-            calibrar_prompt(prompt_atual, criterios_inclusao, criterios_exclusao,
-                            modo, discordancias, versao_atual)
+        current_prompt, inclusion_criteria, exclusion_criteria, current_version = \
+            calibrate_prompt(current_prompt, inclusion_criteria, exclusion_criteria,
+                             mode, discordances, current_version)
 
-        resumo_ppt["versao_calib"] = versao_atual
+        ppt_summary["calibration_version"] = current_version
 
-        subsecao(f"9. Rodadas de calibração ({N_RODADAS_CALIBRACAO} rodadas)")
-        input(f"\n  Pressione ENTER para rodar mais {N_RODADAS_CALIBRACAO} rodadas...")
+        subsection(f"9. Calibration Rounds ({N_ROUNDS_CALIBRATION} rounds)")
+        input(f"\n  Press ENTER to run {N_ROUNDS_CALIBRATION} more rounds...")
 
-        matriz_d2, _, _ = rodar_triagem_lote(
-            cliente, prompt_atual, registros, N_RODADAS_CALIBRACAO, modo)
+        matrix_d2, _, _ = run_batch_screening(
+            client, current_prompt, records, N_ROUNDS_CALIBRATION, mode)
 
-        n_total         = n_rodadas + N_RODADAS_CALIBRACAO
-        matriz_combinada = [matriz_d[i] + matriz_d2[i] for i in range(len(registros))]
-        stats_2          = calcular_estatisticas_rodadas(
-            matriz_combinada, n_total, threshold_maioria)
-        imprimir_estatisticas(stats_2, n_total, threshold_maioria)
-        decisoes_atuais = stats_2["decisoes_finais"]
-        rodadas_total   = n_total
-        stats           = stats_2
+        n_total          = n_rounds + N_ROUNDS_CALIBRATION
+        combined_matrix  = [matrix_d[i] + matrix_d2[i] for i in range(len(records))]
+        stats_2          = calculate_round_stats(
+            combined_matrix, n_total, majority_threshold)
+        print_statistics(stats_2, n_total, majority_threshold)
+        current_decisions = stats_2["final_decisions"]
+        total_rounds      = n_total
+        stats             = stats_2
 
-        # Adiciona colunas v1.1 e v1.1_freq
-        nome_v2 = f"LLM_{modo}_v{versao_atual}"
-        df_resultado = adicionar_colunas_resultado(
-            df_resultado, stats_2, len(registros), nome_v2)
-        log(f"Colunas adicionadas: {nome_v2}, {nome_v2}_freq")
-        resumo_ppt["n_rodadas_calib"] = N_RODADAS_CALIBRACAO
+        # Add v1.1 and v1.1_freq columns
+        version_name_2 = f"LLM_{mode}_v{current_version}"
+        df_result = add_result_columns(
+            df_result, stats_2, len(records), version_name_2)
+        log(f"Columns added: {version_name_2}, {version_name_2}_freq")
+        ppt_summary["n_rounds_calib"] = N_ROUNDS_CALIBRATION
 
-        # ── Amostra 2 ─────────────────────────────────────────
-        subsecao("10. Revisão manual — Amostra 2 (10%, diferente da 1ª)")
-        indices_amostra_2 = selecionar_amostra_estratificada(
-            decisoes_atuais, PROPORCAO_VALIDACAO, SEMENTE_ALEATORIA + 1,
-            excluir_indices=set(indices_amostra_1))
-        log(f"Amostra 2 selecionada: {len(indices_amostra_2)} artigos")
+        # ── Sample 2 ──────────────────────────────────────────
+        subsection("10. Manual Review — Sample 2 (10%, different from 1st)")
+        sample_indices_2 = select_stratified_sample(
+            current_decisions, VALIDATION_PROPORTION, RANDOM_SEED + 1,
+            exclude_indices=set(sample_indices_1))
+        log(f"Sample 2 selected: {len(sample_indices_2)} articles")
 
-        lista_dec_2, kappas_llm_2, kappas_inter_2, kappa_consenso_2 = \
-            revisao_multiplos_revisores(
-                indices_amostra_2, registros, decisoes_atuais, modo, N_REVISORES)
-        imprimir_resultados_revisores(kappas_llm_2, kappas_inter_2, N_REVISORES)
-        kappa_display_2 = kappa_consenso_2 if N_REVISORES > 1 else kappas_llm_2[0]
+        rev_decisions_2, kappas_llm_2, kappas_inter_2, consensus_kappa_2 = \
+            multi_reviewer_review(
+                sample_indices_2, records, current_decisions, mode, N_REVIEWERS)
+        print_reviewer_results(kappas_llm_2, kappas_inter_2, N_REVIEWERS)
+        kappa_display_2 = consensus_kappa_2 if N_REVIEWERS > 1 else kappas_llm_2[0]
 
-        log(f"Kappa amostra 1: {kappa_display_1:.4f} | "
-            f"Kappa amostra 2: {kappa_display_2:.4f}")
+        log(f"Kappa sample 1: {kappa_display_1:.4f} | "
+            f"Kappa sample 2: {kappa_display_2:.4f}")
         if kappa_display_2 > kappa_display_1:
-            log(f"✓ Melhora de {kappa_display_2 - kappa_display_1:.4f} após calibração.")
+            log(f"✓ Improvement of {kappa_display_2 - kappa_display_1:.4f} after calibration.")
         else:
-            log("⚠ Kappa não melhorou após calibração.")
+            log("⚠ Kappa did not improve after calibration.")
 
-        resumo_ppt["kappa_pos_calib"] = kappa_display_2
+        ppt_summary["kappa_post_calib"] = kappa_display_2
 
-        subsecao("11. Avaliação do kappa pós-calibração")
+        subsection("11. Post-Calibration Kappa Evaluation")
         print()
-        print(wrap(f"Kappa pós-calibração: {kappa_display_2:.4f} "
-                   f"({interpretar_kappa(kappa_display_2)})"))
-        print(wrap(f"Kappa anterior: {kappa_display_1:.4f} | "
-                   f"Threshold de referência: {THRESHOLD_KAPPA}"))
+        print(wrap(f"Post-calibration kappa: {kappa_display_2:.4f} "
+                   f"({interpret_kappa(kappa_display_2)})"))
+        print(wrap(f"Previous kappa: {kappa_display_1:.4f} | "
+                   f"Reference threshold: {THRESHOLD_KAPPA}"))
         print()
-        aceitar_2 = perguntar("Aceitar resultado final e gravar?", opcoes=["s", "n"])
-        passou_threshold_final = (aceitar_2 == "s")
-        log(f"Resultado pós-calibração aceito: {passou_threshold_final}")
+        accept_2 = ask("Accept final result and save?", options=["y", "n"])
+        passed_threshold_final = (accept_2 == "y")
+        log(f"Post-calibration result accepted: {passed_threshold_final}")
 
-        if not passou_threshold_final:
-            continuar = perguntar("Gravar resultado mesmo assim?", opcoes=["s", "n"])
-            if continuar == "n":
-                log("Usuário optou por não gravar. Encerrando.")
+        if not passed_threshold_final:
+            proceed = ask("Save result anyway?", options=["y", "n"])
+            if proceed == "n":
+                log("User chose not to save. Exiting.")
                 sys.exit(0)
-            passou_threshold_final = True
+            passed_threshold_final = True
 
-        kappa_final           = kappa_display_2
-        kappas_llm_final      = kappas_llm_2
-        kappas_inter_final    = kappas_inter_2
-        indices_amostra_final = indices_amostra_2
-        lista_dec_final       = lista_dec_2
+        final_kappa           = kappa_display_2
+        final_kappas_llm      = kappas_llm_2
+        final_kappas_inter    = kappas_inter_2
+        final_sample_indices  = sample_indices_2
+        final_rev_decisions   = rev_decisions_2
     else:
-        log(f"✓ Usuário aceitou kappa {kappa_display_1:.4f} sem calibração.")
+        log(f"✓ User accepted kappa {kappa_display_1:.4f} without calibration.")
 
-    # Atualiza resumo PPT com resultados finais
-    resumo_ppt.update({
-        "n_inc_final": decisoes_atuais.count("incluir"),
-        "n_exc_final": decisoes_atuais.count("excluir"),
-        "n_rev_final": decisoes_atuais.count("revisar"),
+    # Update PPT summary with final results
+    ppt_summary.update({
+        "n_inc_final": current_decisions.count("include"),
+        "n_exc_final": current_decisions.count("exclude"),
+        "n_rev_final": current_decisions.count("review"),
     })
 
     # ────────────────────────────────────────────────────────────
-    # PASSO 12: Gravar resultado
+    # STEP 12: Save results
     # ────────────────────────────────────────────────────────────
-    subsecao("12. Gravação dos resultados")
+    subsection("12. Saving Results")
 
-    # Define pasta de saída para PPT
-    pasta_saida = str(Path(caminho).parent) if caminho else "."
+    output_folder = str(Path(path).parent) if path else "."
 
-    if caminho:
-        caminho_saida_resp = perguntar_opcional(
-            "Caminho do arquivo de saída Excel (ENTER para padrão)")
-        caminho_saida = caminho_saida_resp if caminho_saida_resp else None
-        arquivo_final = gravar_resultado_planilha(
-            caminho, df_resultado, aba, caminho_saida)
+    if path:
+        output_path_resp = ask_optional(
+            "Output Excel file path (ENTER for default)")
+        output_path = output_path_resp if output_path_resp else None
+        final_file = save_result_spreadsheet(
+            path, df_result, sheet, output_path)
     else:
-        nome_csv = f"resultado_triagem_{modo}_{versao_atual}.csv"
-        caminho_saida_resp = perguntar_opcional(
-            f"Caminho do CSV de saída (ENTER para '{nome_csv}')")
-        arquivo_final = caminho_saida_resp if caminho_saida_resp else nome_csv
-        df_resultado.to_csv(arquivo_final, index=False, encoding="utf-8")
-        log(f"Resultado gravado em: {arquivo_final}")
+        csv_name = f"screening_result_{mode}_{current_version}.csv"
+        output_path_resp = ask_optional(
+            f"Output CSV path (ENTER for '{csv_name}')")
+        final_file = output_path_resp if output_path_resp else csv_name
+        df_result.to_csv(final_file, index=False, encoding="utf-8")
+        log(f"Result saved to: {final_file}")
 
     # ────────────────────────────────────────────────────────────
-    # PASSO 13: Log de metadados
+    # STEP 13: Log metadata
     # ────────────────────────────────────────────────────────────
-    gravar_log_metadados(
-        prompt_atual, versao_atual, modo,
-        rodadas_total, stats,
-        kappas_obs_llm    = kappas_llm_final,
-        kappas_inter_obs  = kappas_inter_final,
-        kappa_consenso    = kappa_final,
-        threshold_kappa   = THRESHOLD_KAPPA,
-        passou_threshold  = passou_threshold_final,
-        registros         = registros,
-        indices_amostra   = indices_amostra_final,
-        lista_decisoes_obs = lista_dec_final,
-        decisoes_llm      = decisoes_atuais,
-        kappas_rodadas_llm = stats["kappas"],
-        n_revisores       = N_REVISORES,
-        threshold_maioria = threshold_maioria,
+    save_log_metadata(
+        current_prompt, current_version, mode,
+        total_rounds, stats,
+        kappas_reviewer_llm   = final_kappas_llm,
+        kappas_inter_reviewer = final_kappas_inter,
+        consensus_kappa       = final_kappa,
+        threshold_kappa       = THRESHOLD_KAPPA,
+        passed_threshold      = passed_threshold_final,
+        records               = records,
+        sample_indices        = final_sample_indices,
+        reviewer_decisions_list = final_rev_decisions,
+        llm_decisions         = current_decisions,
+        round_kappas_llm      = stats["kappas"],
+        n_reviewers           = N_REVIEWERS,
+        majority_threshold    = majority_threshold,
     )
 
     # ────────────────────────────────────────────────────────────
-    # PASSO 14: Gerar PPT
+    # STEP 14: Generate PPT
     # ────────────────────────────────────────────────────────────
-    subsecao("13. Gerando fluxograma PPT")
-    caminho_ppt = gerar_ppt_fluxograma(resumo_ppt, pasta_saida)
+    subsection("13. Generating PPT Flowchart")
+    ppt_path = generate_ppt_flowchart(ppt_summary, output_folder)
 
     # ────────────────────────────────────────────────────────────
-    # RESUMO FINAL
+    # FINAL SUMMARY
     # ────────────────────────────────────────────────────────────
-    titulo_secao("TRIAGEM CONCLUÍDA")
-    n_inc = decisoes_atuais.count("incluir")
-    n_exc = decisoes_atuais.count("excluir")
-    n_rev = decisoes_atuais.count("revisar")
-    print(wrap(f"Resultado: {n_inc} incluídos | {n_exc} excluídos | "
-               f"{n_rev} para revisão"))
-    print(wrap(f"Kappa humano-LLM final: {kappa_final:.4f} "
-               f"({interpretar_kappa(kappa_final)})"))
-    print(wrap(f"Planilha/CSV: {arquivo_final}"))
-    if caminho_ppt:
-        print(wrap(f"Fluxograma PPT: {caminho_ppt}"))
-    print(wrap(f"Log completo: {LOG_ARQUIVO}"))
+    section_title("SCREENING COMPLETE")
+    n_inc = current_decisions.count("include")
+    n_exc = current_decisions.count("exclude")
+    n_rev = current_decisions.count("review")
+    print(wrap(f"Result: {n_inc} included | {n_exc} excluded | "
+               f"{n_rev} for review"))
+    print(wrap(f"Final human-LLM kappa: {final_kappa:.4f} "
+               f"({interpret_kappa(final_kappa)})"))
+    print(wrap(f"Spreadsheet/CSV: {final_file}"))
+    if ppt_path:
+        print(wrap(f"Flowchart PPT: {ppt_path}"))
+    print(wrap(f"Full log: {LOG_FILE}"))
     print()
-    print(wrap("Próximos passos:"))
-    print(wrap("  → Revise os artigos marcados como 'revisar'"))
-    print(wrap("  → Filtre pela coluna _freq para ver artigos com maior certeza"))
-    print(wrap("  → Use o PPT e o log para redigir a seção Methods"))
+    print(wrap("Next steps:"))
+    print(wrap("  → Review articles marked as 'review'"))
+    print(wrap("  → Filter by the _freq column to see articles with higher certainty"))
+    print(wrap("  → Use the PPT and log to write the Methods section"))
 
 
 # ============================================================
-# PONTO DE ENTRADA
+# ENTRY POINT
 # ============================================================
 
 if __name__ == "__main__":

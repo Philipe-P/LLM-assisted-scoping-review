@@ -3,9 +3,6 @@
 SCREENING TOOL — TRIAGEM ITERATIVA ASSISTIDA POR IA PARA SCOPING REVIEWS
 ================================================================================
 
-
-teste teste teste
-
 Autor: Philipe Paschoal Luz Pereira | FMVZ-USP
 Manuscrito: "Therapeutic immunobiologicals in veterinary medicine: a scoping
              review. Part I - Antibodies."
