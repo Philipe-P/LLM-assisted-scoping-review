@@ -1,0 +1,158 @@
+O QUE É ESTE PROGRAMA
+  ─────────────────────
+  Este programa implementa um protocolo cooperativo homem-IA semi-automatizado de triagem de
+  literatura científica para revisões de escopo (scoping reviews) ou revisões
+  sistemáticas. Ele usa um modelo de linguagem grande (LLM — Claude, da
+  Anthropic) para fazer a triagem dos artigos de acordo com critérios de
+  elegibilidade definidos pelo pesquisador, e valida os resultados por meio de
+  revisão humana com cálculo de concordância estatística (kappa de Cohen).
+
+  O programa resolve o principal gargalo das revisões: a triagem de centenas ou
+  milhares de artigos é monótona, demorada e sujeita a erros quando feita
+  manualmente. Com este programa, o LLM faz o trabalho pesado e o pesquisador
+  foca na validação e calibração da triagem.
+
+  A ideia era criar também um fluxo de trabalho aqui dentro do programa para evitar
+  que o pesquisador tivesse que usar diversas planilhas e documentos para fazer os filtros.
+
+
+  PRÉ-REQUISITOS
+  ──────────────
+  Python 3.9+, bibliotecas:
+      pip install anthropic pandas openpyxl pypdf python-pptx
+
+  Chave de API da Anthropic configurada como variável de ambiente:
+      export ANTHROPIC_API_KEY="sua-chave-aqui"   (Linux/Mac)
+      set ANTHROPIC_API_KEY=sua-chave-aqui         (Windows CMD)
+
+  MODOS DE TRIAGEM
+  ────────────────
+  [t] TÍTULO: O LLM avalia apenas o título de cada artigo. Rápido, mas menor
+      precisão. Indicado para triagem inicial de bases grandes.
+      Fonte de dados: coluna de título em planilha Excel.
+
+  [a] ABSTRACT: O LLM avalia título + abstract. Muito mais preciso que só título.
+      Fonte de dados: coluna de abstract em planilha Excel, OU pasta de PDFs
+      (o programa extrai os primeiros 3000 caracteres de cada PDF).
+
+  [p] PDF COMPLETO: O LLM avalia título + texto completo. Mais preciso ainda,
+      mas mais lento e caro em tokens de API.
+      Fonte de dados: pasta de PDFs (o programa extrai até 8000 caracteres).
+
+  O PROTOCOLO PASSO A PASSO
+  ─────────────────────────
+  1. CONFIGURAÇÃO
+     O usuário escolhe o modo de triagem, carrega os dados (planilha e/ou
+     pasta de PDFs), seleciona as colunas relevantes e digita os critérios
+     de elegibilidade (inclusão e exclusão). Também escolhe o threshold de
+     maioria (padrão: 50%, mas pode ser 60%, 70% ou 80% das rodadas).
+     Ao final, uma tela de confirmação exibe um resumo de tudo antes de
+     iniciar para permitir correções.
+
+  2. TRIAGEM LLM — N RODADAS INDEPENDENTES
+     O LLM analisa cada artigo N vezes independentemente (sem memória entre
+     chamadas). Para modo título: 2 rodadas por padrão. Para abstract/PDF: 5.
+     Cada rodada produz uma decisão ("incluir" ou "excluir"), um nível de
+     confiança ("alta", "media", "baixa") e uma justificativa curta.
+     A temperatura do modelo é 0 (máxima reprodutibilidade), mas variações
+     ainda ocorrem naturalmente — é justamente isso que as múltiplas rodadas
+     medem.
+
+  3. CONSENSO ENTRE RODADAS
+     Após as N rodadas, o programa calcula:
+     a) KAPPA INTER-RODADAS: kappa de Cohen entre cada par de rodadas
+        (R1xR2, R1xR3, R2xR3, etc.). Kappa alto (>0.80) indica que o modelo
+        está sendo consistente — suas decisões não dependem de variações
+        aleatórias no texto gerado.
+     b) DISTRIBUIÇÃO DE FREQUÊNCIA: para cada artigo, calcula a proporção de
+        rodadas que disseram "incluir" (ex: 0.6 = 60% das rodadas incluíram).
+        Artigos com frequência entre 30–70% são "borderline" — o modelo
+        oscilou neles.
+     c) DECISÃO FINAL POR MAIORIA: cada artigo recebe a decisão final com
+        base no threshold configurado:
+        - threshold=50%: se >50% das rodadas dizem "incluir" → INCLUIR
+        - threshold=70%: se ≥70% das rodadas dizem "incluir" → INCLUIR
+        - Em caso de empate ou zona cinza: REVISAR (vai para revisão humana)
+        Artigos marcados como REVISAR são obrigatoriamente revisados no
+        próximo passo.
+     d) COLUNAS NA PLANILHA: para cada versão do prompt (v1.0, v1.1...),
+        são geradas duas colunas:
+        - LLM_{modo}_v1.0: a decisão final (incluir/excluir/revisar)
+        - LLM_{modo}_v1.0_freq: a frequência de inclusão (0.0 a 1.0)
+        A coluna _freq permite ao pesquisador filtrar artigos com alta
+        certeza (freq=1.0) vs. artigos borderline (freq≈0.5).
+
+  4. REVISÃO MANUAL INTERATIVA (10% ESTRATIFICADA)
+     Uma amostra estratificada de 10% dos artigos é selecionada para revisão
+     humana. "Estratificada" significa que a amostra inclui artigos de AMBAS
+     as decisões (incluídos E excluídos pelo LLM), em proporção ao total de
+     cada grupo. Isso é importante para detectar falsos negativos (artigos
+     relevantes que o LLM excluiu incorretamente).
+     Se N_REVISORES > 1, cada revisor avalia a mesma amostra de forma
+     independente, sem consultar os outros. Cada revisor é identificado por
+     número (Revisor 1, Revisor 2, etc.).
+     Para cada artigo apresentado, o revisor digita:
+       y = incluir  |  n = excluir  |  s = pular (sem decisão)
+
+  5. CÁLCULO DE CONCORDÂNCIA (KAPPA HUMANO-LLM)
+     Após a revisão manual, o programa calcula:
+     - Kappa de cada Revisor_i vs. LLM
+     - Kappa entre cada par de revisores (inter-observadores)
+     - Kappa de consenso (maioria dos revisores) vs. LLM
+     O kappa de Cohen mede concordância além do acaso. Escala (Landis & Koch):
+       < 0.20 → leve | 0.21-0.40 → razoável | 0.41-0.60 → moderada
+       0.61-0.80 → substancial | 0.81-1.00 → quase perfeita
+     Um kappa ≥ 0.80 é considerado o mínimo para validação de triagem
+     assistida por IA na literatura de metodologia de revisões.
+
+  6. DECISÃO SOBRE CALIBRAÇÃO (USUÁRIO)
+     O programa exibe o kappa obtido e o threshold de referência (0.80).
+     O USUÁRIO decide se aceita o resultado ou prefere calibrar o prompt.
+     Não há gate automático — é uma decisão metodológica do pesquisador.
+     Se kappa estiver acima de 0.80: aceitar é a escolha natural.
+     Se kappa estiver abaixo de 0.80: calibrar o prompt pode melhorar.
+     Se o contexto da revisão permitir kappa menor: aceitar é válido desde
+     que justificado na seção Methods.
+
+  7. CALIBRAÇÃO DO PROMPT (SE SOLICITADA)
+     O programa mostra os casos de discordância (artigos em que humano e
+     LLM divergiram) e permite ao usuário editar os critérios de inclusão
+     e/ou exclusão. Em seguida, roda N_RODADAS_CALIBRACAO novas rodadas com
+     o prompt atualizado (versão v1.1). As novas rodadas são COMBINADAS com
+     as anteriores para a decisão final consolidada. Uma segunda amostra de
+     10% (diferente da primeira) é revisada manualmente para validar se o
+     kappa melhorou.
+
+  8. GRAVAÇÃO DOS RESULTADOS
+     - Planilha Excel: colunas de decisão + frequência para cada versão
+     - CSV (se sem planilha): arquivo com pmid, título e decisões
+     - Log completo: todas as configurações, kappas, matrizes de confusão e
+       tabela CSV bruta com cada decisão individual
+     - PPT com fluxograma: diagrama de processo editável para publicação (beta)
+
+  COMO CITAR NA SEÇÃO METHODS (template)
+  ───────────────────────────────────────
+  "A triagem foi realizada com auxílio do modelo de linguagem grande Claude
+  [versão] (Anthropic), operado via Screening Tool v4 (Luz Pereira, 2025).
+  O modelo analisou cada registro em [N] rodadas independentes no modo
+  [título/abstract/texto completo], com temperatura 0, e a decisão final foi
+  determinada por [threshold]% de concordância entre rodadas (κ inter-rodadas
+  = [valor]). Uma amostra estratificada de 10% dos registros foi revisada
+  manualmente por [N] revisor(es) para validação da concordância humano-IA
+  (κ = [valor]). [Se calibrado:] O prompt foi calibrado após detecção de
+  discordâncias significativas, e uma segunda amostra de validação confirmou
+  melhora na concordância (κ pós-calibração = [valor]). Todos os parâmetros
+  metodológicos, incluindo o hash SHA-256 do prompt, estão registrados no
+  arquivo de log gerado pelo programa."
+
+================================================================================
+DEPENDÊNCIAS
+================================================================================
+    pip install anthropic pandas openpyxl pypdf python-pptx
+
+USO:
+    python LLM_Assist_V_4.py
+
+VARIÁVEL DE AMBIENTE:
+    ANTHROPIC_API_KEY — chave de API da Anthropic (obrigatória)
+================================================================================

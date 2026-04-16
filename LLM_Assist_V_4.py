@@ -271,8 +271,8 @@ VALIDATION_PROPORTION   = 0.10        # Proportion for human validation
 RANDOM_SEED             = 42
 
 N_ROUNDS_TITLE          = 2           # Rounds for title screening
-N_ROUNDS_ABSTRACT       = 5           # Rounds for abstract/full article screening
-N_ROUNDS_CALIBRATION    = 5           # Extra rounds after calibration
+N_ROUNDS_ABSTRACT       = 2           # Rounds for abstract/full article screening
+N_ROUNDS_CALIBRATION    = 2           # Extra rounds after calibration
 
 N_REVIEWERS             = 1           # Human reviewers (configurable)
 ABSTRACT_PDF_MAX_CHARS  = 3000        # Chars extracted for abstract-PDF mode
